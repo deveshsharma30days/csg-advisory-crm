@@ -14,8 +14,13 @@ export function AuthProvider({ children }) {
     })
   }, [])
 
-  const login = async (email, password) => {
-    const session = await api.login(email, password)
+  const loginWithGoogle = async (credential) => {
+    const session = await api.loginWithGoogle(credential)
+    setUser(session.user)
+  }
+
+  const loginDemo = async () => {
+    const session = await api.loginDemo()
     setUser(session.user)
   }
 
@@ -24,7 +29,7 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
-  return <AuthContext.Provider value={{ user, ready, login, logout }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, ready, loginWithGoogle, loginDemo, logout }}>{children}</AuthContext.Provider>
 }
 
 export const useAuth = () => useContext(AuthContext)

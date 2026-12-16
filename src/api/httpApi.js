@@ -28,8 +28,9 @@ async function call(path, { method = 'GET', body } = {}) {
 
 export const httpApi = {
   isMock: false,
-  async login(email, password) {
-    const session = await call('/auth/login', { method: 'POST', body: { email, password } })
+  // The backend must verify the Google ID token and check the user is allowed.
+  async loginWithGoogle(credential) {
+    const session = await call('/auth/google', { method: 'POST', body: { credential } })
     localStorage.setItem(SESSION_KEY, JSON.stringify(session))
     return session
   },

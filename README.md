@@ -5,7 +5,8 @@ csgadvisory.com (rose-to-purple gradient, dark ink text, pill buttons).
 
 ## What is in it
 
-- **Login** with email and password.
+- **Login** with Google sign-in (executives use their Gmail / Google account;
+  the app never sees a password).
 - **Dashboard**: total leads in, leads by status, latest leads.
 - **Send quote** (side navbar): pick or enter a lead, add services and prices,
   see a live quote preview, then save it, print / save as PDF, or open a
@@ -18,15 +19,30 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5183 and sign in with the demo account listed in
-`src/api/mock/seed.js` (`DEMO_USERS`).
+Open http://localhost:5183. Until Google sign-in is set up (next section) the
+login page shows a "Continue as demo executive" button instead.
+
+## Setting up Google sign-in
+
+1. In Google Cloud Console (APIs & Services > Credentials) create an
+   **OAuth client ID** of type **Web application**.
+2. Under **Authorised JavaScript origins** add `http://localhost:5183`, and
+   later the live CRM address.
+3. Copy `.env.example` to `.env.local` and put the client ID in
+   `VITE_GOOGLE_CLIENT_ID`. Restart `npm run dev`.
+4. List the executives' Google email addresses in `ALLOWED_EMAILS` in
+   `src/api/mock/seed.js`. While that list is empty, any Google account can
+   sign in.
+
+The demo button disappears once a client ID is set. The real Google flow has
+not been tested yet, because no client ID exists for this project.
 
 ## Sample data: read this
 
 There is **no real backend yet**. The app runs against an in-browser mock API:
 
 - `src/api/mock/seed.js`: made-up leads, assumed statuses, assumed services
-  and placeholder prices, and the demo login. None of it is real CSG data.
+  and placeholder prices, and the demo user. None of it is real CSG data.
 - `src/api/mock/mockApi.js`: the mock. It keeps data in the browser's
   localStorage, so changes survive a reload but stay on that one browser.
 - "Save quote & mark as sent" only records the quote in the mock and moves the
@@ -42,14 +58,16 @@ Screens only import `api` from `src/api/index.js`. To switch:
 2. Make `src/api/httpApi.js` match the real endpoints. It is a skeleton with
    placeholder paths and has not been tested against any server.
 
-The methods a backend must provide: `login`, `getSession`, `logout`,
+The methods a backend must provide: `loginWithGoogle`, `getSession`, `logout`,
 `getMeta`, `listLeads`, `getLeadStats`, `createLead`, `createQuote`,
 `listQuotes`.
 
 ## Not built yet
 
-- Real authentication (the mock checks a demo password in the browser; this is
-  not secure and is for local demo only), password reset, user management.
+- Secure authentication. On the mock, the browser only reads Google's sign-in
+  token; it cannot verify it. A real backend must verify the token and check
+  the allowed-users list (`POST /auth/google` in `src/api/httpApi.js`).
+- User management (the allowed list is a file today).
 - Real lead intake from the website forms / WhatsApp.
 - A leads list page, lead editing, changing a lead's status by hand.
 - Server-side sending of quotes, and a generated PDF file (today: browser print).

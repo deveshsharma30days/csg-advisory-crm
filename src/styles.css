@@ -62,7 +62,9 @@ code { background: var(--lilac); padding: 1px 6px; border-radius: 6px; font-size
 .login-card .pill { margin: 18px 0 10px; }
 .login-card h1 { margin-bottom: 6px; }
 .login-card > .muted { margin-bottom: 22px; }
-.login-card .field, .login-card .error { width: 100%; }
+.login-card .error { width: 100%; }
+.google-slot { min-height: 44px; margin-bottom: 4px; }
+.setup-note { background: var(--lilac); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; margin-bottom: 16px; width: 100%; }
 
 /* Shell */
 .shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }

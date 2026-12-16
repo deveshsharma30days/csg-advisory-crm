@@ -1,6 +1,6 @@
 // In-browser mock of the CRM API. Data lives in localStorage so it survives a
 // reload. Every method returns a Promise, the same shape a real HTTP API would.
-import { DEMO_USERS, LEAD_STATUSES, SERVICES, COUNTRIES, buildSeedLeads } from './seed.js'
+import { DEMO_USER, ALLOWED_EMAILS, LEAD_STATUSES, SERVICES, COUNTRIES, buildSeedLeads } from './seed.js'
 
 const DB_KEY = 'csgcrm.mock.db.v1'
 const SESSION_KEY = 'csgcrm.session'
@@ -37,21 +37,39 @@ function readSession() {
   }
 }
 
+function startSession(user) {
+  const session = { token: `mock-${Math.random().toString(36).slice(2)}`, user }
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  return session
+}
+
 export const mockApi = {
   isMock: true,
 
-  async login(email, password) {
-    await wait(350)
-    const user = DEMO_USERS.find(
-      (u) => u.email.toLowerCase() === String(email).trim().toLowerCase() && u.password === password,
-    )
-    if (!user) throw new Error('Wrong email or password')
-    const session = {
-      token: `mock-${Math.random().toString(36).slice(2)}`,
-      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+  // Takes the ID token Google hands the browser. The mock only DECODES it; it
+  // cannot verify Google's signature. A real backend must verify the token
+  // before trusting it.
+  async loginWithGoogle(credential) {
+    await wait(200)
+    let claims
+    try {
+      const b64 = credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+      claims = JSON.parse(decodeURIComponent(escape(atob(b64))))
+    } catch {
+      throw new Error('Could not read the Google sign-in response')
     }
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session))
-    return session
+    const email = String(claims.email || '').toLowerCase()
+    if (!email || claims.email_verified === false) throw new Error('Google did not confirm this email address')
+    if (ALLOWED_EMAILS.length && !ALLOWED_EMAILS.includes(email)) {
+      throw new Error(`${email} is not on the list of CRM users`)
+    }
+    return startSession({ id: claims.sub, name: claims.name || email, email, role: 'Executive' })
+  },
+
+  // Local demo only, offered when no Google client ID is configured.
+  async loginDemo() {
+    await wait(200)
+    return startSession(DEMO_USER)
   },
 
   async getSession() {

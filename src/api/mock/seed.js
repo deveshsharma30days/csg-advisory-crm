@@ -1,17 +1,19 @@
 // SAMPLE DATA ONLY. Everything in this file is made up for local development.
 // No real CSG Advisory leads, customers, prices or staff are in here.
 
-// Demo login for the mock API. This is not a real account and not anyone's
-// Gmail password. Replace the whole mock with a real backend before go-live.
-export const DEMO_USERS = [
-  {
-    id: 'u1',
-    name: 'Demo Executive',
-    email: 'executive.demo@gmail.com',
-    password: 'csg-demo-2026',
-    role: 'Executive',
-  },
-]
+// Local demo user, used only by the "Continue as demo executive" button that
+// appears when no Google client ID is configured. Not a real account.
+export const DEMO_USER = {
+  id: 'u1',
+  name: 'Demo Executive',
+  email: 'executive.demo@example.com',
+  role: 'Executive',
+}
+
+// Google accounts allowed to sign in while on the mock API. Put the executives'
+// Google email addresses here in lower case. An empty list lets ANY Google
+// account in, which is only acceptable for local testing.
+export const ALLOWED_EMAILS = []
 
 // Assumed statuses, to be confirmed with CSG Advisory.
 export const LEAD_STATUSES = ['New', 'Contacted', 'Qualified', 'Quote Sent', 'Won', 'Lost']
