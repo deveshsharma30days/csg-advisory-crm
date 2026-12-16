@@ -8,6 +8,9 @@ restrained interface that keeps the csgadvisory.com wordmark and gradient as acc
 - **Login** with Google sign-in (executives use their Gmail / Google account;
   the app never sees a password).
 - **Dashboard**: total leads in, leads by status, latest leads.
+- **Leads**: every lead, with search and a status filter. Click a lead to
+  open its page: requirement, contact, status steps, document checklist,
+  quotes and an activity log with notes. Status can be changed there.
 - **Send quote** (side navbar): pick or enter a lead, add services and prices,
   see a live quote preview, then save it, print / save as PDF, or open a
   draft in your own email app or WhatsApp.
@@ -45,6 +48,11 @@ There is **no real backend yet**. The app runs against an in-browser mock API:
   and placeholder prices, and the demo user. None of it is real CSG data.
 - `src/api/mock/mockApi.js`: the mock. It keeps data in the browser's
   localStorage, so changes survive a reload but stay on that one browser.
+- The people and company names are invented so the screens look realistic;
+  any match with a real person or company is chance. The document checklist
+  per service is an assumption too.
+- Documents: the mock records only a file's name. "Attach file" keeps the
+  file in the open browser tab so it can be viewed; nothing is uploaded.
 - "Save quote & mark as sent" only records the quote in the mock and moves the
   lead to "Quote Sent". **The app itself never emails or messages anyone.**
   The email / WhatsApp buttons open a draft in your own app.
@@ -69,6 +77,8 @@ The methods a backend must provide: `loginWithGoogle`, `getSession`, `logout`,
   the allowed-users list (`POST /auth/google` in `src/api/httpApi.js`).
 - User management (the allowed list is a file today).
 - Real lead intake from the website forms / WhatsApp.
-- A leads list page, lead editing, changing a lead's status by hand.
+- Real document upload and storage (needs a backend and a decision on where
+  client documents may be kept).
+- Editing a lead's contact details, assigning a lead to another executive.
 - Server-side sending of quotes, and a generated PDF file (today: browser print).
 - Tests.

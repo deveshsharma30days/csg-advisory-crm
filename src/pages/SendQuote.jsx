@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/index.js'
 import Logo from '../components/Logo.jsx'
 
@@ -27,6 +28,7 @@ export default function SendQuote() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(null)
+  const [params] = useSearchParams()
 
   const refresh = () =>
     Promise.all([api.listLeads(), api.listQuotes()]).then(([l, q]) => {
@@ -35,8 +37,20 @@ export default function SendQuote() {
     })
 
   useEffect(() => {
-    api.getMeta().then(setMeta)
-    refresh().catch((e) => setError(e.message))
+    // Opened from a lead page as /send-quote?lead=L-1001: preselect that lead.
+    Promise.all([api.getMeta(), api.listLeads(), api.listQuotes()])
+      .then(([m, l, q]) => {
+        setMeta(m)
+        setLeads(l)
+        setQuotes(q)
+        const wanted = l.find((x) => x.id === params.get('lead'))
+        if (wanted) {
+          setLeadId(wanted.id)
+          const svc = m.services.find((s) => s.id === wanted.serviceId)
+          if (svc) setItems([newItem(svc)])
+        }
+      })
+      .catch((e) => setError(e.message))
   }, [])
 
   const lead = leadId === NEW ? newLead : leads.find((l) => l.id === leadId)

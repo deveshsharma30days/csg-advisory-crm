@@ -6,6 +6,8 @@ import Layout from './components/Layout.jsx'
 import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import SendQuote from './pages/SendQuote.jsx'
+import Leads from './pages/Leads.jsx'
+import LeadDetail from './pages/LeadDetail.jsx'
 import './styles.css'
 
 function Protected({ children }) {
@@ -28,6 +30,8 @@ createRoot(document.getElementById('root')).render(
             }
           >
             <Route path="/" element={<Dashboard />} />
+            <Route path="/leads" element={<Leads />} />
+            <Route path="/leads/:id" element={<LeadDetail />} />
             <Route path="/send-quote" element={<SendQuote />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

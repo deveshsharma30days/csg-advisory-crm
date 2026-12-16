@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/index.js'
 import StatusBadge, { statusColor } from '../components/StatusBadge.jsx'
-
-const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+import LeadTable from '../components/LeadTable.jsx'
 
 export default function Dashboard() {
   const [stats, setStats] = useState(null)
@@ -25,7 +24,6 @@ export default function Dashboard() {
   if (!stats) return <p className="muted">Loading…</p>
 
   const count = (s) => stats.byStatus.find((b) => b.status === s)?.count ?? 0
-  const serviceName = (id) => services.find((s) => s.id === id)?.name || '—'
 
   return (
     <>
@@ -87,38 +85,11 @@ export default function Dashboard() {
       </section>
 
       <section className="card flush">
-        <h2>Latest leads</h2>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Lead</th>
-                <th>Country</th>
-                <th>Service</th>
-                <th>Source</th>
-                <th>Received</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {leads.slice(0, 8).map((l) => (
-                <tr key={l.id}>
-                  <td>
-                    <strong>{l.name}</strong>
-                    <div className="muted small">{l.company}</div>
-                  </td>
-                  <td>{l.country}</td>
-                  <td>{serviceName(l.serviceId)}</td>
-                  <td>{l.source}</td>
-                  <td>{fmtDate(l.createdAt)}</td>
-                  <td>
-                    <StatusBadge status={l.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="card-head">
+          <h2>Latest leads</h2>
+          <Link to="/leads" className="small">View all {stats.total}</Link>
         </div>
+        <LeadTable leads={leads.slice(0, 8)} services={services} />
       </section>
     </>
   )

@@ -44,6 +44,10 @@ export const httpApi = {
   listLeads: () => call('/leads'),
   getLeadStats: () => call('/leads/stats'),
   createLead: (input) => call('/leads', { method: 'POST', body: input }),
+  getLead: (id) => call(`/leads/${id}`),
+  updateLeadStatus: (id, status) => call(`/leads/${id}/status`, { method: 'PATCH', body: { status } }),
+  addLeadNote: (id, text) => call(`/leads/${id}/notes`, { method: 'POST', body: { text } }),
+  setLeadDocument: (id, docId, patch) => call(`/leads/${id}/documents/${docId}`, { method: 'PATCH', body: patch }),
   createQuote: (input) => call('/quotes', { method: 'POST', body: input }),
   listQuotes: () => call('/quotes'),
 }

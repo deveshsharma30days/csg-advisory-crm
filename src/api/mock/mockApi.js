@@ -1,8 +1,8 @@
 // In-browser mock of the CRM API. Data lives in localStorage so it survives a
 // reload. Every method returns a Promise, the same shape a real HTTP API would.
-import { DEMO_USER, ALLOWED_EMAILS, LEAD_STATUSES, SERVICES, COUNTRIES, buildSeedLeads } from './seed.js'
+import { DEMO_USER, ALLOWED_EMAILS, LEAD_STATUSES, SERVICES, COUNTRIES, buildSeed, newChecklist } from './seed.js'
 
-const DB_KEY = 'csgcrm.mock.db.v1'
+const DB_KEY = 'csgcrm.mock.db.v2'
 const SESSION_KEY = 'csgcrm.session'
 
 const wait = (ms = 200) => new Promise((r) => setTimeout(r, ms))
@@ -14,7 +14,7 @@ function loadDb() {
   } catch {
     /* fall through to a fresh copy */
   }
-  const db = { leads: buildSeedLeads(), quotes: [] }
+  const db = buildSeed()
   saveDb(db)
   return db
 }
@@ -41,6 +41,22 @@ function startSession(user) {
   const session = { token: `mock-${Math.random().toString(36).slice(2)}`, user }
   localStorage.setItem(SESSION_KEY, JSON.stringify(session))
   return session
+}
+
+function log(lead, user, text) {
+  lead.activity = [{ at: new Date().toISOString(), by: user.name, text }, ...(lead.activity || [])]
+}
+
+// Loads a lead, applies fn, saves, and returns the fresh lead with its quotes.
+async function change(id, fn) {
+  const { user } = requireSession()
+  await wait(150)
+  const db = loadDb()
+  const lead = db.leads.find((l) => l.id === id)
+  if (!lead) throw new Error('Lead not found')
+  fn(lead, user)
+  saveDb(db)
+  return { ...lead, quotes: db.quotes.filter((q) => q.leadId === id).reverse() }
 }
 
 export const mockApi = {
@@ -120,7 +136,11 @@ export const mockApi = {
       serviceId: input.serviceId || '',
       source: 'Added by executive',
       status: 'New',
+      owner: requireSession().user.name,
+      message: input.message || '',
       createdAt: new Date().toISOString(),
+      docs: newChecklist(input.serviceId),
+      activity: [{ at: new Date().toISOString(), by: requireSession().user.name, text: 'Lead added by executive.' }],
     }
     db.leads.push(lead)
     saveDb(db)
@@ -141,9 +161,50 @@ export const mockApi = {
     }
     db.quotes.push(quote)
     const lead = db.leads.find((l) => l.id === input.leadId)
-    if (lead && !['Won', 'Lost'].includes(lead.status)) lead.status = 'Quote Sent'
+    if (lead) {
+      if (!['Won', 'Lost'].includes(lead.status)) lead.status = 'Quote Sent'
+      log(lead, user, `Quote ${quote.id} saved for ${quote.currency} ${Number(quote.total).toLocaleString('en-US')}.`)
+    }
     saveDb(db)
     return quote
+  },
+
+  // One lead with its documents, activity history and quotes.
+  async getLead(id) {
+    requireSession()
+    await wait()
+    const db = loadDb()
+    const lead = db.leads.find((l) => l.id === id)
+    if (!lead) throw new Error('Lead not found')
+    return { ...lead, quotes: db.quotes.filter((q) => q.leadId === id).reverse() }
+  },
+
+  async updateLeadStatus(id, status) {
+    return change(id, (lead, user) => {
+      if (!LEAD_STATUSES.includes(status) || lead.status === status) return
+      log(lead, user, `Status changed from ${lead.status} to ${status}.`)
+      lead.status = status
+    })
+  },
+
+  async addLeadNote(id, text) {
+    return change(id, (lead, user) => log(lead, user, text.trim()))
+  },
+
+  // Marks a checklist document Pending / Received / Verified. The mock keeps
+  // only the file NAME; the file itself is not uploaded or stored anywhere.
+  async setLeadDocument(id, docId, patch) {
+    return change(id, (lead, user) => {
+      const doc = lead.docs.find((d) => d.id === docId)
+      if (!doc) throw new Error('Document not found')
+      if (patch.status === 'Pending') Object.assign(doc, { status: 'Pending', fileName: '', receivedAt: '', sample: false })
+      else {
+        Object.assign(doc, { status: patch.status, sample: patch.fileName ? false : doc.sample })
+        if (patch.fileName) doc.fileName = patch.fileName
+        if (!doc.receivedAt) doc.receivedAt = new Date().toISOString()
+      }
+      log(lead, user, `${doc.name}: marked ${doc.status.toLowerCase()}.`)
+    })
   },
 
   async listQuotes() {
