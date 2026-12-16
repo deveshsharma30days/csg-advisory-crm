@@ -117,7 +117,14 @@ export default function SendQuote() {
     <>
       <header className="page-head no-print">
         <div>
-          <h1>Send quote</h1>
+          <h1>
+            Send quote
+            {api.isMock && (
+              <span className="sample-chip" title="Leads and prices are made up; no real backend is connected.">
+                Sample data
+              </span>
+            )}
+          </h1>
           <p className="muted">Pick a lead, add the services, check the preview, then send.</p>
         </div>
       </header>
@@ -125,7 +132,7 @@ export default function SendQuote() {
       <div className="quote-grid">
         <div className="no-print">
           <section className="card">
-            <h2>1. Lead</h2>
+            <h2><span className="step">1</span>Lead</h2>
             <label className="field">
               <span>Choose a lead</span>
               <select value={leadId} onChange={(e) => pickLead(e.target.value)}>
@@ -169,7 +176,7 @@ export default function SendQuote() {
           </section>
 
           <section className="card">
-            <h2>2. Services and price</h2>
+            <h2><span className="step">2</span>Services and price</h2>
             {items.map((it) => (
               <div className="item-row" key={it.key}>
                 <label className="field">
@@ -197,7 +204,7 @@ export default function SendQuote() {
                 </label>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm remove"
+                  className="icon-btn remove"
                   onClick={() => setItems((r) => (r.length > 1 ? r.filter((x) => x.key !== it.key) : r))}
                   aria-label="Remove line"
                 >
@@ -206,7 +213,7 @@ export default function SendQuote() {
               </div>
             ))}
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setItems((r) => [...r, newItem()])}>
-              + Add line
+              Add line
             </button>
 
             <div className="grid-2 top-gap">
@@ -233,8 +240,8 @@ export default function SendQuote() {
         <div>
           <section className="card quote-preview">
             <div className="preview-head">
-              <Logo size={24} />
-              <span className="pill">Quote{saved ? ` ${saved.id}` : ' preview'}</span>
+              <Logo size={20} />
+              <span className="preview-ref">{saved ? `Quote ${saved.id}` : 'Quote preview'}</span>
             </div>
             <div className="preview-to">
               <span className="muted small">Prepared for</span>
@@ -272,7 +279,7 @@ export default function SendQuote() {
           </section>
 
           <section className="card no-print">
-            <h2>3. Send</h2>
+            <h2><span className="step">3</span>Send</h2>
             {error && <div className="error">{error}</div>}
             {saved && (
               <div className="success" role="status">
@@ -305,7 +312,7 @@ export default function SendQuote() {
           </section>
 
           {quotes.length > 0 && (
-            <section className="card no-print">
+            <section className="card flush no-print">
               <h2>Quotes saved</h2>
               <table>
                 <tbody>

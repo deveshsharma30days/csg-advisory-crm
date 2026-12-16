@@ -25,36 +25,42 @@ export default function Dashboard() {
   if (!stats) return <p className="muted">Loading…</p>
 
   const count = (s) => stats.byStatus.find((b) => b.status === s)?.count ?? 0
-  const max = Math.max(1, ...stats.byStatus.map((b) => b.count))
   const serviceName = (id) => services.find((s) => s.id === id)?.name || '—'
 
   return (
     <>
       <header className="page-head">
         <div>
-          <h1>Dashboard</h1>
+          <h1>
+            Dashboard
+            {api.isMock && (
+              <span className="sample-chip" title="These leads are made up; no real backend is connected.">
+                Sample data
+              </span>
+            )}
+          </h1>
           <p className="muted">Leads in and where they stand.</p>
         </div>
         <Link to="/send-quote" className="btn btn-primary">
-          Send a quote
+          New quote
         </Link>
       </header>
 
       <section className="tiles">
-        <div className="card tile tile-hero">
+        <div className="tile">
           <span className="tile-label">Total leads in</span>
           <strong className="tile-value">{stats.total}</strong>
-          <span className="tile-sub">{stats.newThisWeek} came in over the last 7 days</span>
+          <span className="tile-sub">{stats.newThisWeek} in the last 7 days</span>
         </div>
-        <div className="card tile">
+        <div className="tile">
           <span className="tile-label">New, not yet contacted</span>
           <strong className="tile-value">{count('New')}</strong>
         </div>
-        <div className="card tile">
+        <div className="tile">
           <span className="tile-label">Quote sent</span>
           <strong className="tile-value">{count('Quote Sent')}</strong>
         </div>
-        <div className="card tile">
+        <div className="tile">
           <span className="tile-label">Won</span>
           <strong className="tile-value">{count('Won')}</strong>
         </div>
@@ -62,16 +68,17 @@ export default function Dashboard() {
 
       <section className="card">
         <h2>Leads by status</h2>
+        <div className="stack" aria-hidden="true">
+          {stats.byStatus
+            .filter((b) => b.count > 0)
+            .map((b) => (
+              <span key={b.status} style={{ flex: b.count, background: statusColor(b.status) }} />
+            ))}
+        </div>
         <div className="status-rows">
           {stats.byStatus.map((b) => (
             <div className="status-row" key={b.status}>
               <StatusBadge status={b.status} />
-              <div className="bar-track">
-                <div
-                  className="bar-fill"
-                  style={{ width: `${(b.count / max) * 100}%`, background: statusColor(b.status) }}
-                />
-              </div>
               <span className="status-count">{b.count}</span>
               <span className="status-pct">{stats.total ? Math.round((b.count / stats.total) * 100) : 0}%</span>
             </div>
@@ -79,7 +86,7 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section className="card">
+      <section className="card flush">
         <h2>Latest leads</h2>
         <div className="table-wrap">
           <table>

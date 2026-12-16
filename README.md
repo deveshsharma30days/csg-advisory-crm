@@ -1,7 +1,7 @@
 # CSG Advisory CRM
 
-A React (Vite) CRM front end for CSG Advisory executives, styled after
-csgadvisory.com (rose-to-purple gradient, dark ink text, pill buttons).
+A React (Vite) CRM front end for CSG Advisory executives, with a neutral,
+restrained interface that keeps the csgadvisory.com wordmark and gradient as accents.
 
 ## What is in it
 

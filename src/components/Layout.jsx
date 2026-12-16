@@ -1,6 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.jsx'
-import { api } from '../api/index.js'
 import Logo from './Logo.jsx'
 
 const DashIcon = () => (
@@ -27,9 +26,10 @@ export default function Layout() {
     <div className="shell">
       <aside className="sidebar">
         <div className="sidebar-logo">
-          <Logo />
+          <Logo size={17} />
           <span className="crm-tag">CRM</span>
         </div>
+        <div className="nav-label">Workspace</div>
         <nav className="nav">
           <NavLink to="/" end className="nav-link">
             <DashIcon /> Dashboard
@@ -44,17 +44,16 @@ export default function Layout() {
             <strong>{user.name}</strong>
             <span>{user.email}</span>
           </div>
-          <button className="btn btn-ghost btn-sm" onClick={logout}>
-            Sign out
+          <button className="icon-btn" onClick={logout} aria-label="Sign out" title="Sign out">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <path d="m16 17 5-5-5-5" />
+              <path d="M21 12H9" />
+            </svg>
           </button>
         </div>
       </aside>
       <main className="main">
-        {api.isMock && (
-          <div className="sample-banner" role="note">
-            Sample data. These leads and prices are made up; no real backend is connected.
-          </div>
-        )}
         <Outlet />
       </main>
     </div>

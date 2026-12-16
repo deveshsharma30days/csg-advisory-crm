@@ -52,7 +52,7 @@ export default function Login() {
         window.google.accounts.id.renderButton(slot.current, {
           theme: 'outline',
           size: 'large',
-          shape: 'pill',
+          shape: 'rectangular',
           text: 'signin_with',
           width: 340,
         })
@@ -68,40 +68,44 @@ export default function Login() {
 
   return (
     <div className="login-page">
-      <div className="blob blob-a" />
-      <div className="blob blob-b" />
-      <div className="card login-card">
-        <Logo size={30} />
-        <span className="pill">Executive sign in</span>
-        <h1>
-          Welcome to the <span className="grad-text">CRM</span>
-        </h1>
-        <p className="muted">Sign in with your Google account. No separate password to remember.</p>
+      <aside className="login-brand">
+        <Logo size={20} />
+        <div>
+          <h2>Leads, statuses and quotes in one place.</h2>
+          <p>The internal workspace for the CSG Advisory team.</p>
+        </div>
+        <small>Internal use only</small>
+      </aside>
 
-        {error && (
-          <div className="error" role="alert">
-            {error}
-          </div>
-        )}
+      <main className="login-form">
+        <div className="login-card">
+          <h1>Sign in</h1>
+          <p className="muted">Use your Google account to continue.</p>
 
-        {CLIENT_ID ? (
-          <div className="google-slot" ref={slot} aria-busy={busy} />
-        ) : (
-          <>
-            <div className="setup-note" role="note">
-              Google sign-in is not set up yet. Add <code>VITE_GOOGLE_CLIENT_ID</code> to <code>.env.local</code> (see
-              the README).
+          {error && (
+            <div className="error" role="alert">
+              {error}
             </div>
-            {api.loginDemo && (
-              <button className="btn btn-primary btn-block" disabled={busy} onClick={() => run(loginDemo)}>
-                {busy ? 'Signing in…' : 'Continue as demo executive'}
-              </button>
-            )}
-          </>
-        )}
+          )}
 
-        {api.isMock && <p className="hint">Local demo on sample data.</p>}
-      </div>
+          {CLIENT_ID ? (
+            <div className="google-slot" ref={slot} aria-busy={busy} />
+          ) : (
+            <>
+              <div className="setup-note" role="note">
+                Google sign-in is not set up yet. Add <code>VITE_GOOGLE_CLIENT_ID</code> to <code>.env.local</code>.
+              </div>
+              {api.loginDemo && (
+                <button className="btn btn-primary btn-block" disabled={busy} onClick={() => run(loginDemo)}>
+                  {busy ? 'Signing in…' : 'Continue as demo executive'}
+                </button>
+              )}
+            </>
+          )}
+
+          {api.isMock && <p className="hint">Local demo on sample data.</p>}
+        </div>
+      </main>
     </div>
   )
 }
