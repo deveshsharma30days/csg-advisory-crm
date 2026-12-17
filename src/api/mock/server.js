@@ -4,6 +4,8 @@
 // a copy of the server: validation is lighter, the "PDF" is an HTML page,
 // Outlook is "not configured", and an Excel import is only pretended.
 import { buildSeed } from './seed.js'
+import { buildCtx, fromContent, inWords, loadExtras, loadFirm } from '../../quote/model.js'
+import { docPage, emlFile, renderQuotation, subjectLine } from '../../quote/render.js'
 
 const KEY = 'csgcrm.mock.v3'
 const uid = () => crypto.randomUUID()
@@ -62,7 +64,8 @@ function totals(c) {
     const half = Math.round(amount / 2)
     taxes = [{ label: `CGST @${pct(c.tax_bps / 2)}`, amount: half }, { label: `SGST @${pct(c.tax_bps / 2)}`, amount: amount - half }]
   }
-  return { subtotal, discount: c.discount, taxes, total: base + taxes.reduce((s, t) => s + t.amount, 0), in_words: '' }
+  const total = base + taxes.reduce((s, t) => s + t.amount, 0)
+  return { subtotal, discount: c.discount, taxes, total, in_words: inWords(total, c.currency) }
 }
 
 const quoteListView = (db, q) => {
@@ -86,61 +89,13 @@ const log = (db, lead_id, user, kind, data) =>
   db.timeline.push({ id: uid(), lead_id, kind, actor_id: user.id, data, created_at: now() })
 
 // ---- the quotation drawn as a page ------------------------------------
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+// The demo draws with the same templates as the real screens (src/quote).
 function draw(db, q, c) {
+  const form = fromContent(c, loadExtras(q.id), loadFirm())
   const t = totals(c)
-  const user = db.users.find((u) => u.id === q.created_by) || {}
-  const s = db.settings
-  const money = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: c.currency }).format(n / 100)
-  const text = (v) =>
-    esc(v)
-      .replaceAll('{company}', esc(c.recipient_company))
-      .replaceAll('{contact}', esc(c.recipient_name))
-      .replaceAll('{period}', esc(c.period))
-      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-      .replace(/\n\s*\n/g, '</p><p>')
-      .replace(/\n/g, '<br>')
-  const sec = (x, ordered) => {
-    if (!x || (!x.text && !x.points?.length)) return ''
-    const tag = ordered ? 'ol' : 'ul'
-    return `<h2>${text(x.heading)}</h2>${x.text ? `<p>${text(x.text)}</p>` : ''}${x.points?.length ? `<${tag}>${x.points.map((p) => `<li>${text(p)}</li>`).join('')}</${tag}>` : ''}`
-  }
-  const rows = c.show_breakup
-    ? c.items.map((i) => `<tr><td>${text(i.description)}${i.quantity > 1 ? ` × ${i.quantity}` : ''}</td><td class="n">${money(i.quantity * i.unit_price)}</td></tr>`).join('')
-    : `<tr><td>${text(c.package_label)}</td><td class="n">${money(t.subtotal)}</td></tr>`
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-body{font:14px/1.55 system-ui,sans-serif;color:#1f2937;max-width:720px;margin:0 auto;padding:28px}
-h1{font-size:20px;margin:18px 0 4px}h2{font-size:14px;margin:22px 0 6px;color:#111827}h3{font-size:13px;margin:12px 0 2px}
-header{border-bottom:3px solid #e11d48;padding-bottom:10px;font-size:12px;color:#6b7280}header b{font-size:16px;color:#111827}
-table{width:100%;border-collapse:collapse}td{padding:7px 0;border-bottom:1px solid #e5e7eb}.n{text-align:right}
-.tot td{font-weight:700;border-top:2px solid #111827;border-bottom:0}.facts{display:flex;gap:8px;flex-wrap:wrap}
-.facts div{border:1px solid #e5e7eb;border-radius:6px;padding:8px 12px;font-size:12px}.facts b{display:block;font-size:13px}
-.box{background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:4px 14px}.muted{color:#6b7280;font-size:12px}
-.tags span{display:inline-block;border:1px solid #e5e7eb;border-radius:99px;padding:1px 9px;margin:2px;font-size:12px}
-</style></head><body>
-<header><b>${esc(s.company_name)}</b><br>${esc(s.address).replace(/\n/g, '<br>')}<br>${esc(s.website)}</header>
-<h1>${text(c.title)}</h1>
-<p class="muted">For ${esc(c.recipient_company)} · ${esc(q.number)}${q.revision > 1 ? `-R${q.revision}` : ''} · Issued ${esc(c.issued_on)} · Valid until ${esc(c.valid_until)}</p>
-<p>Dear ${esc(c.recipient_name)},</p><p>${text(c.introduction)}</p>
-${c.info_box.text || c.info_box.points.length ? `<div class="box">${sec(c.info_box)}</div>` : ''}
-${sec(c.next_steps, true)}
-${c.scope.sections.length ? `<h2>${text(c.scope.heading)}</h2><ol>${c.scope.sections.map((x) => `<li><b>${text(x.heading)}</b><ul>${x.points.map((p) => `<li>${text(p)}</li>`).join('')}</ul></li>`).join('')}</ol>` : ''}
-${sec(c.add_ons)}${sec(c.highlights)}
-${c.facts.length ? `<div class="facts">${c.facts.map((f) => `<div>${text(f.label)}<b>${text(f.value)}</b></div>`).join('')}</div>` : ''}
-<h2>${text(c.fees_heading)}</h2>
-<table>${rows}${t.discount ? `<tr><td>Discount</td><td class="n">− ${money(t.discount)}</td></tr>` : ''}
-${t.taxes.map((x) => `<tr><td>${esc(x.label)}</td><td class="n">${money(x.amount)}</td></tr>`).join('')}
-<tr class="tot"><td>Total</td><td class="n">${money(t.total)}</td></tr></table>
-<p>${text(s.payment_note)}</p><p>${text(s.bank_details)}</p><p>${text(s.payment_follow_up)}</p>
-${sec(c.important_note)}
-${c.why_us.text || c.why_us.tags.length ? `<h2>${text(c.why_us.heading)}</h2><p>${text(c.why_us.text)}</p><p class="tags">${esc(c.why_us.tags_heading)} ${c.why_us.tags.map((x) => `<span>${esc(x)}</span>`).join('')}</p>` : ''}
-${c.resource.text ? `<h2>${text(c.resource.heading)}</h2><p>${text(c.resource.text)}<br><a href="${esc(c.resource.link_url)}">${esc(c.resource.link_text)}</a></p>` : ''}
-<p>${text(c.closing)}</p>
-<p><b>${esc(user.name)}</b><br>${esc(user.designation)}<br>${esc(s.signature_company)}<br>${esc(user.email)} · ${esc(user.phone)}</p>
-<p class="muted">Demo rendering. The real server draws the final design.</p>
-</body></html>`
-  const subject = `${c.title.replaceAll('{period}', c.period)} – ${c.recipient_company} (${q.number}${q.revision > 1 ? `-R${q.revision}` : ''})`
-  return { html, subject, totals: t }
+  const ctx = buildCtx({ quotation: q, settings: db.settings, sender: db.users.find((u) => u.id === q.created_by), totals: t, form })
+  const subject = subjectLine(form, ctx)
+  return { html: docPage(renderQuotation(form, ctx), { title: subject }), subject, totals: t, form, ctx }
 }
 
 // ---- small checks -------------------------------------------------------
@@ -503,7 +458,8 @@ const routes = [
     if (Object.keys(body).length && q.status !== 'draft') fail(409, 'not_draft', 'Only a draft can be changed or deleted')
     const content = tidy({ ...q.content, ...body })
     checkQuoteContent(content)
-    return draw(db, q, content)
+    const d = draw(db, q, content)
+    return { html: d.html, subject: d.subject, totals: d.totals }
   }],
   ['GET', '/quotations/:id/pdf', ({ db }, id) => {
     const q = quote(db, id)
@@ -579,8 +535,8 @@ const routes = [
     const e = db.emails.find((x) => x.id === id) || notFound()
     if (e.status === 'discarded') fail(409, 'discarded', 'This email was replaced or withdrawn')
     const q = quote(db, e.quotation_id)
-    const eml = `To: ${e.to.join(', ')}\r\n${e.cc.length ? `Cc: ${e.cc.join(', ')}\r\n` : ''}Subject: ${e.subject}\r\nX-Unsent: 1\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${draw(db, q, q.content).html}`
-    return { blob: new Blob([eml], { type: 'message/rfc822' }) }
+    const d = draw(db, q, q.content)
+    return { blob: emlFile(d.form, { ...d.ctx, subject: d.subject }, e.to) }
   }],
 
   ['GET', '/outlook', () => ({ configured: false, connected: false, mailbox: '', connected_at: null })],
