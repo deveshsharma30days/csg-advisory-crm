@@ -2,15 +2,45 @@
 // apiUpload() with the paths from the API guide.
 //   VITE_API_MODE=http   talks to the real server at VITE_API_BASE_URL
 //   anything else        uses the in-browser demo in ./mock/server.js
+//   VITE_ALLOW_DEMO=true lets an http build also open the demo from the
+//                        sign-in page (made-up data, nothing reaches the server)
 
-export const isMock = import.meta.env.VITE_API_MODE !== 'http'
+const BUILD_HTTP = import.meta.env.VITE_API_MODE === 'http'
 const BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+const DEMO_KEY = 'csgcrm.demo'
+const ROLE_KEY = 'csgcrm.demoRole'
+
+// True when this build holds both the real API and the demo.
+export const canSwitchMode = BUILD_HTTP && import.meta.env.VITE_ALLOW_DEMO === 'true'
+// Fixed for the life of the page: switching reloads it (see enterDemo).
+export const isMock = !BUILD_HTTP || (canSwitchMode && sessionStorage.getItem(DEMO_KEY) === '1')
 
 // sessionStorage: survives the trip to Microsoft and back when connecting
 // Outlook, and is gone when the tab closes.
 const TOKEN_KEY = 'csgcrm.token'
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY)
 export const setToken = (t) => (t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY))
+
+// Opens the demo as an admin or an agent. The page reloads so that every
+// screen starts clean on the made-up data.
+export function enterDemo(role) {
+  sessionStorage.setItem(DEMO_KEY, '1')
+  sessionStorage.setItem(ROLE_KEY, role)
+  setToken(null)
+  window.location.assign('/login')
+}
+export function leaveDemo() {
+  sessionStorage.removeItem(DEMO_KEY)
+  sessionStorage.removeItem(ROLE_KEY)
+  setToken(null)
+  window.location.assign('/login')
+}
+// The role picked on the real sign-in page, read once.
+export function takeDemoRole() {
+  const role = sessionStorage.getItem(ROLE_KEY)
+  sessionStorage.removeItem(ROLE_KEY)
+  return role
+}
 
 let handlers = { onSignedOut() {}, onPasswordChange() {} }
 export const setAuthHandlers = (h) => (handlers = h)
@@ -19,7 +49,9 @@ const GENERAL = { code: 'unknown', message: 'Something went wrong. Please try ag
 
 async function send(method, path, { body, form, blob } = {}) {
   let status, data, file, requestId
-  if (import.meta.env.VITE_API_MODE !== 'http') {
+  // The first half is fixed at build time, so a build without the demo does
+  // not contain the demo code at all.
+  if ((import.meta.env.VITE_API_MODE !== 'http' || import.meta.env.VITE_ALLOW_DEMO === 'true') && isMock) {
     const mock = await import('./mock/server.js')
     ;({ status, data, blob: file } = await mock.handle({ method, path, body, form, token: getToken() }))
   } else {

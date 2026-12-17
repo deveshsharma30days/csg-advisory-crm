@@ -129,6 +129,7 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 4px; font-size: 1
 .toolbar.filters-more { background: var(--surface); border-radius: var(--radius); padding: 10px 12px; align-items: flex-end; }
 .toolbar.filters-more label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
 .side-user a { color: var(--blue); }
+.demo-note { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 7px; padding: 4px 8px; margin-bottom: 8px; white-space: normal !important; }
 
 /* Tags, avatars, stage */
 .tags { display: flex; gap: 5px; flex-wrap: wrap; }

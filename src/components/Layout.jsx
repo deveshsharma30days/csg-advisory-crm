@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { api } from '../api/client.js'
+import { api, canSwitchMode, isMock, leaveDemo } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { QUOTE_STATUSES, STAGES, label } from '../lib/format.js'
 import { Avatar, StageDot } from './ui.jsx'
@@ -116,6 +116,9 @@ export default function Layout() {
         )}
 
         <div className="side-user">
+          {isMock && canSwitchMode && (
+            <span className="demo-note">Demo data · <button className="link" onClick={leaveDemo}>Leave the demo</button></span>
+          )}
           <strong>{user.name}</strong>
           <span>{user.email}</span>
           <span className="muted">{label(user.role)} · <NavLink to="/change-password">Change password</NavLink></span>
