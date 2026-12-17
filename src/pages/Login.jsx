@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { isMock } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { ErrorBox, FieldError } from '../components/ui.jsx'
 
@@ -14,7 +13,7 @@ export default function Login() {
 
   // Demo accounts exist only in the in-browser demo, never on the real server.
   useEffect(() => {
-    if (isMock) import('../api/mock/seed.js').then((m) => setDemo(m.DEMO_USERS))
+    if (import.meta.env.VITE_API_MODE !== 'http') import('../api/mock/seed.js').then((m) => setDemo(m.DEMO_USERS))
   }, [])
 
   if (user) return <Navigate to={user.must_change_password ? '/change-password' : '/'} replace />

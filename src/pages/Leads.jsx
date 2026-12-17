@@ -6,7 +6,17 @@ import StageSelect, { useStageChange } from '../components/StageSelect.jsx'
 import { Avatar, Empty, ErrorBox, Pager, SampleChip, Stage, StageDot, Tag, useLoad } from '../components/ui.jsx'
 import { ENTITY_TYPES, SOURCES, STAGES, fmtDate, label } from '../lib/format.js'
 
-const FILTERS = ['q', 'stage', 'source', 'entity_type', 'assigned_to', 'state', 'import_id']
+const FILTERS = ['q', 'stage', 'source', 'entity_type', 'assigned_to', 'state', 'sector', 'incorporated_from', 'incorporated_to', 'created_from', 'created_to', 'import_id']
+const MORE = ['state', 'sector', 'incorporated_from', 'incorporated_to', 'created_from', 'created_to']
+
+// The page keeps "added from / to" as dates. The API wants times:
+// created_from inclusive, created_to exclusive (so the day after "to").
+function forApi(f) {
+  const out = { ...f }
+  if (f.created_from) out.created_from = new Date(f.created_from + 'T00:00:00').toISOString()
+  if (f.created_to) out.created_to = new Date(new Date(f.created_to + 'T00:00:00').getTime() + 86400000).toISOString()
+  return out
+}
 
 export default function Leads() {
   const [params, setParams] = useSearchParams()
@@ -23,6 +33,9 @@ export default function Leads() {
     setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v !== '' && v != null)))
   }
   const [search, setSearch] = useState(filters.q)
+  const [more, setMore] = useState(MORE.some((k) => filters[k]))
+  const [draft, setDraft] = useState(filters)
+  useEffect(() => setDraft(filters), [JSON.stringify(filters)]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setSearch(filters.q), [filters.q])
 
   const refresh = (lead, err) => {
@@ -75,8 +88,20 @@ export default function Leads() {
             <option value="none">Nobody</option>
             {users.data?.data.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
           </select>
+          <button className="btn btn-sm" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Fewer filters' : 'More filters'}</button>
           {active > 0 && <button className="btn btn-sm" onClick={() => setParams({ view })}>Clear filters</button>}
         </div>
+        {more && (
+          <form className="toolbar filters-more" onSubmit={(e) => { e.preventDefault(); set({ ...Object.fromEntries(MORE.map((k) => [k, draft[k].trim()])), offset: '' }) }}>
+            <label>State<input className="input" placeholder="Exact name, e.g. Delhi" value={draft.state} onChange={(e) => setDraft({ ...draft, state: e.target.value })} /></label>
+            <label>Sector<input className="input" placeholder="Exact name" value={draft.sector} onChange={(e) => setDraft({ ...draft, sector: e.target.value })} /></label>
+            <label>Incorporated from<input className="input" type="date" value={draft.incorporated_from} onChange={(e) => setDraft({ ...draft, incorporated_from: e.target.value })} /></label>
+            <label>Incorporated to<input className="input" type="date" value={draft.incorporated_to} onChange={(e) => setDraft({ ...draft, incorporated_to: e.target.value })} /></label>
+            <label>Added from<input className="input" type="date" value={draft.created_from} onChange={(e) => setDraft({ ...draft, created_from: e.target.value })} /></label>
+            <label>Added to<input className="input" type="date" value={draft.created_to} onChange={(e) => setDraft({ ...draft, created_to: e.target.value })} /></label>
+            <button className="btn btn-sm btn-primary">Apply</button>
+          </form>
+        )}
         {filters.import_id && <p className="notice">Showing the leads of one Excel import.</p>}
         <ErrorBox error={error} />
 
@@ -96,7 +121,7 @@ function Board({ filters, tick, selected, onSelect, onMoved }) {
   const { stage, ...rest } = filters
   const key = JSON.stringify(rest)
   const { data, error } = useLoad(
-    () => Promise.all(STAGES.map((s) => api('GET', '/leads' + qs({ ...rest, stage: s, limit: 30 })))),
+    () => Promise.all(STAGES.map((s) => api('GET', '/leads' + qs({ ...forApi(rest), stage: s, limit: 30 })))),
     [key, tick],
   )
   const { change, dialog } = useStageChange(onMoved)
@@ -155,7 +180,7 @@ function Board({ filters, tick, selected, onSelect, onMoved }) {
 
 function Table({ filters, offset, tick, selected, onSelect, onPage }) {
   const key = JSON.stringify(filters)
-  const { data, error } = useLoad(() => api('GET', '/leads' + qs({ ...filters, limit: 25, offset })), [key, offset, tick])
+  const { data, error } = useLoad(() => api('GET', '/leads' + qs({ ...forApi(filters), limit: 25, offset })), [key, offset, tick])
   if (error && !data) return <ErrorBox error={error} />
   if (!data) return <p className="muted">Loading…</p>
   return (

@@ -5,7 +5,8 @@ import { useAuth } from '../auth/AuthContext.jsx'
 import Notes from '../components/Notes.jsx'
 import StageSelect from '../components/StageSelect.jsx'
 import TaskList from '../components/TaskList.jsx'
-import { Avatar, Empty, ErrorBox, Field, Modal, SampleChip, StageDot, Tabs, Tag, useLoad } from '../components/ui.jsx'
+import TaskModal from '../components/TaskModal.jsx'
+import { Avatar, Empty, ErrorBox, Field, Modal, Pager, SampleChip, StageDot, Tabs, Tag, useLoad } from '../components/ui.jsx'
 import { STAGES, fmtDate, fmtDateTime, label, money, quoteName, timelineText } from '../lib/format.js'
 
 const PIPELINE = STAGES.slice(0, 5)
@@ -18,11 +19,13 @@ export default function LeadDetail() {
   const [tick, setTick] = useState(0)
   const [error, setError] = useState(null)
   const [modal, setModal] = useState('')
+  const [tlOffset, setTlOffset] = useState(0)
+  const [start, setStart] = useState({ type: '', contact_id: '' })
   const bump = () => setTick((t) => t + 1)
 
   const lead = useLoad(() => api('GET', `/leads/${id}`), [id])
   const users = useLoad(() => api('GET', '/users'), [])
-  const timeline = useLoad(() => api('GET', `/leads/${id}/timeline?limit=50`), [id, tick])
+  const timeline = useLoad(() => api('GET', `/leads/${id}/timeline?limit=25&offset=${tlOffset}`), [id, tick, tlOffset])
   const tasks = useLoad(() => api('GET', `/tasks?lead_id=${id}&limit=50`), [id, tick])
   const quotes = useLoad(() => api('GET', `/quotations?lead_id=${id}&limit=50`), [id, tick])
   const emails = useLoad(() => api('GET', `/leads/${id}/emails?limit=50`), [id, tick])
@@ -41,10 +44,16 @@ export default function LeadDetail() {
   const openTasks = tasks.data?.data.filter((t) => !t.completed_at).length
   const accepted = quotes.data?.data.some((q) => q.status === 'accepted')
 
-  const startQuote = async (type) => {
+  // A plain {} uses the lead's company type and main contact. The dialog is
+  // only needed to pick another contact, or a type when the lead's is "other".
+  const needsChoice = l.entity_type === 'other' || l.contacts.length > 1
+  const startQuote = async () => {
     setError(null)
+    const body = {}
+    if (start.type) body.type = start.type
+    if (start.contact_id && start.contact_id !== main.id) body.contact_id = start.contact_id
     try {
-      const q = await api('POST', `/leads/${id}/quotations`, type ? { type } : {})
+      const q = await api('POST', `/leads/${id}/quotations`, body)
       navigate(`/quotations/${q.id}`)
     } catch (err) {
       setModal('')
@@ -65,7 +74,7 @@ export default function LeadDetail() {
             <StageSelect lead={l} onSaved={saved} />
             <Link to={`/leads/${id}/edit`} className="btn">Edit</Link>
             <button className="btn" onClick={() => setModal('task')}>Add task</button>
-            <button className="btn btn-primary" onClick={() => (l.entity_type === 'other' ? setModal('type') : startQuote())}>New quotation</button>
+            <button className="btn btn-primary" onClick={() => (needsChoice ? (setStart({ type: l.entity_type === 'other' ? 'private_limited' : '', contact_id: main.id }), setModal('quote')) : startQuote())}>New quotation</button>
           </div>
         </header>
         <ErrorBox error={error} />
@@ -111,7 +120,7 @@ export default function LeadDetail() {
                 </li>
               ))}
             </ol>
-            {timeline.data && timeline.data.total > timeline.data.data.length && <p className="muted small">Showing the latest 50 of {timeline.data.total}.</p>}
+            {timeline.data && <Pager {...timeline.data} onChange={setTlOffset} />}
           </section>
         )}
 
@@ -224,52 +233,26 @@ export default function LeadDetail() {
         <Notes leadId={id} onAdded={bump} />
       </aside>
 
-      {modal === 'task' && <TaskModal leadId={id} users={users.data?.data || []} onClose={() => setModal('')} onSaved={() => { setModal(''); setTab('tasks'); bump() }} />}
-      {modal === 'type' && (
-        <Modal title="Which quotation should be used?" onClose={() => setModal('')}>
-          <p className="muted gap-b">This lead's company type is “Other”, so pick the default text and price to start from.</p>
-          <div className="choice">
-            {['private_limited', 'opc', 'llp'].map((t) => <button key={t} className="btn" onClick={() => startQuote(t)}>{label(t)}</button>)}
-          </div>
+      {modal === 'task' && <TaskModal leadId={id} onClose={() => setModal('')} onSaved={() => { setModal(''); setTab('tasks'); bump() }} />}
+      {modal === 'quote' && (
+        <Modal
+          title="Start a quotation"
+          onClose={() => setModal('')}
+          footer={<><button className="btn" onClick={() => setModal('')}>Cancel</button><button className="btn btn-primary" onClick={startQuote}>Start quotation</button></>}
+        >
+          <Field label="Addressed to">
+            <select value={start.contact_id} onChange={(e) => setStart({ ...start, contact_id: e.target.value })}>
+              {l.contacts.map((c, i) => <option key={c.id} value={c.id}>{c.name}{i === 0 ? ' (main contact)' : ''}{c.email ? ` · ${c.email}` : ''}</option>)}
+            </select>
+          </Field>
+          <Field label="Default text and price to start from" hint={l.entity_type === 'other' ? 'This lead\'s company type is “Other”, so a choice is needed.' : `Leave as is to use the lead's type (${label(l.entity_type)}).`}>
+            <select value={start.type} onChange={(e) => setStart({ ...start, type: e.target.value })}>
+              {l.entity_type !== 'other' && <option value="">{label(l.entity_type)} (the lead's type)</option>}
+              {['private_limited', 'opc', 'llp'].filter((t) => t !== l.entity_type).map((t) => <option key={t} value={t}>{label(t)}</option>)}
+            </select>
+          </Field>
         </Modal>
       )}
     </div>
-  )
-}
-
-function TaskModal({ leadId, users, onClose, onSaved }) {
-  const { user } = useAuth()
-  const tomorrow = new Date(Date.now() + 86400000)
-  tomorrow.setHours(10, 0, 0, 0)
-  const local = new Date(tomorrow - tomorrow.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-  const [form, setForm] = useState({ title: '', due: local, assigned_to: user.id })
-  const [error, setError] = useState(null)
-  const save = (e) => {
-    e.preventDefault()
-    api('POST', `/leads/${leadId}/tasks`, { title: form.title.trim(), due_at: form.due ? new Date(form.due).toISOString() : '', assigned_to: form.assigned_to })
-      .then(onSaved)
-      .catch(setError)
-  }
-  return (
-    <Modal title="Add a task" onClose={onClose}>
-      <form onSubmit={save}>
-        {error && !error.fields && <ErrorBox error={error} />}
-        <Field label="What needs doing? *" name="title" fields={error?.fields}>
-          <input autoFocus maxLength={300} placeholder="Call back" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-        </Field>
-        <Field label="Due *" name="due_at" fields={error?.fields}>
-          <input type="datetime-local" value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} />
-        </Field>
-        <Field label="For" name="assigned_to" fields={error?.fields}>
-          <select value={form.assigned_to} onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}>
-            {users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name}{u.id === user.id ? ' (me)' : ''}</option>)}
-          </select>
-        </Field>
-        <div className="modal-foot inline">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={!form.title.trim()}>Add task</button>
-        </div>
-      </form>
-    </Modal>
   )
 }

@@ -286,7 +286,11 @@ const routes = [
         (!q.state || l.state.toLowerCase() === q.state.toLowerCase()) &&
         (!q.sector || l.sector.toLowerCase() === q.sector.toLowerCase()) &&
         (!who || (who === 'none' ? !l.assigned_to : l.assigned_to === who)) &&
-        (!q.import_id || l.import_id === q.import_id))
+        (!q.import_id || l.import_id === q.import_id) &&
+        (!q.incorporated_from || (l.incorporated_on && l.incorporated_on >= q.incorporated_from)) &&
+        (!q.incorporated_to || (l.incorporated_on && l.incorporated_on <= q.incorporated_to)) &&
+        (!q.created_from || l.created_at >= new Date(q.created_from).toISOString()) &&
+        (!q.created_to || l.created_at < new Date(q.created_to).toISOString()))
       .sort(byNewest)
     const p = page(list, q)
     return { ...p, data: p.data.map((l) => leadView(db, l)) }

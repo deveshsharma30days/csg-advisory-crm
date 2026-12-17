@@ -8,7 +8,7 @@ import { Empty, ErrorBox, useLoad } from './ui.jsx'
 // Notes are plain text: React escapes them, so typed HTML stays text.
 export default function Notes({ leadId, onAdded }) {
   const { user } = useAuth()
-  const { data, error, reload } = useLoad(() => api('GET', `/leads/${leadId}/notes?limit=50`), [leadId])
+  const { data, error, reload } = useLoad(() => api('GET', `/leads/${leadId}/notes?limit=100`), [leadId])
   const [body, setBody] = useState('')
   const [sendError, setSendError] = useState(null)
 
@@ -31,6 +31,7 @@ export default function Notes({ leadId, onAdded }) {
       <ErrorBox error={error || sendError} />
       <div className="bubbles">
         {data?.data.length === 0 && <Empty>No notes yet.</Empty>}
+        {data && data.total > data.data.length && <Empty>Showing the latest {data.data.length} of {data.total} notes.</Empty>}
         {data && [...data.data].reverse().map((n) => (
           <div key={n.id} className={`bubble ${n.author_id === user.id ? 'mine' : ''}`}>
             <p>{n.body}</p>

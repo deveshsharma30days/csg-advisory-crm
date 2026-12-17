@@ -19,7 +19,7 @@ const GENERAL = { code: 'unknown', message: 'Something went wrong. Please try ag
 
 async function send(method, path, { body, form, blob } = {}) {
   let status, data, file, requestId
-  if (isMock) {
+  if (import.meta.env.VITE_API_MODE !== 'http') {
     const mock = await import('./mock/server.js')
     ;({ status, data, blob: file } = await mock.handle({ method, path, body, form, token: getToken() }))
   } else {

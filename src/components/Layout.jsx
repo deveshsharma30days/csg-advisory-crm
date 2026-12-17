@@ -118,7 +118,7 @@ export default function Layout() {
         <div className="side-user">
           <strong>{user.name}</strong>
           <span>{user.email}</span>
-          <span className="muted">{label(user.role)}</span>
+          <span className="muted">{label(user.role)} · <NavLink to="/change-password">Change password</NavLink></span>
         </div>
       </aside>
 

@@ -12,10 +12,12 @@ export default function Defaults() {
   const [content, setContent] = useState(null)
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(false)
+  const [name, setName] = useState('')
   const type = types.data?.data.find((t) => t.code === code)
 
   useEffect(() => {
     if (type) setContent(type.content)
+    if (type) setName(type.name)
     setError(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, type?.updated_at])
@@ -25,12 +27,13 @@ export default function Defaults() {
     const clean = cleanContent(content)
     return Object.fromEntries(Object.entries(clean).filter(([k, v]) => !same(v, type.content[k])))
   }, [type, content])
-  const dirty = Object.keys(changes).length > 0
+  const renamed = !!type && name.trim() !== '' && name.trim() !== type.name
+  const dirty = Object.keys(changes).length > 0 || renamed
 
   const save = () => {
     setError(null)
     // Here the fields go inside "content", unlike when editing a quotation.
-    api('PATCH', `/quotation-types/${code}`, { content: changes })
+    api('PATCH', `/quotation-types/${code}`, { ...(renamed ? { name: name.trim() } : {}), ...(Object.keys(changes).length ? { content: changes } : {}) })
       .then(() => { setSaved(true); types.reload() })
       .catch(setError)
   }
@@ -53,6 +56,9 @@ export default function Defaults() {
       {type && content && (
         <div className="narrow wide-ed">
           <p className="muted small gap-b">Last changed {fmtDateTime(type.updated_at)}. Default total with tax: {money(type.totals.total, type.content.currency)}.</p>
+          <section className="card">
+            <label className="field"><span>Name of this quotation type</span><input value={name} onChange={(e) => { setSaved(false); setName(e.target.value) }} /></label>
+          </section>
           <ContentEditor forDefaults prefix="content." content={content} fields={error?.fields} onChange={(k, v) => { setSaved(false); setContent((c) => ({ ...c, [k]: v })) }} />
         </div>
       )}
