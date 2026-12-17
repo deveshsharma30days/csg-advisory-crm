@@ -39,10 +39,11 @@ Set in `.env.local` (see `.env.example`):
   server forwards `/api` to `VITE_API_PROXY_TARGET`, so no CORS permission is
   needed while developing. **You are then working on live data.**
 
-For a deployed site, either set `VITE_API_BASE_URL` to the full API address
-and add the site's address to `CORS_ORIGINS` on the server, or serve the site
-and the API under one address. For Outlook, the site's `/outlook` page must be
-`OUTLOOK_REDIRECT_URL` on the server and registered at Microsoft.
+The deployed site is built in http mode (`.env.production`). It calls `/api/v1`
+on its own address and `vercel.json` forwards that to the API server, so no
+CORS entry is needed. `npm run dev` stays on demo data unless `.env.local` says
+otherwise. For Outlook, the site's `/outlook` page must be `OUTLOOK_REDIRECT_URL`
+on the server and registered at Microsoft.
 
 ## Where things are
 
