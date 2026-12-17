@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, isMock, qs } from '../api/client.js'
 import Notes from '../components/Notes.jsx'
 import StageSelect, { useStageChange } from '../components/StageSelect.jsx'
@@ -164,6 +164,7 @@ function Board({ filters, tick, selected, onSelect, onMoved }) {
               <footer>
                 <Avatar name={l.assignee_name} size={22} />
                 <span className="muted">#{l.reference} · {fmtDate(l.created_at)}</span>
+                <Link className="card-open" to={`/leads/${l.id}`} onClick={(e) => e.stopPropagation()} draggable={false}>Open →</Link>
               </footer>
             </article>
           ))}
@@ -179,6 +180,7 @@ function Board({ filters, tick, selected, onSelect, onMoved }) {
 }
 
 function Table({ filters, offset, tick, selected, onSelect, onPage }) {
+  const navigate = useNavigate()
   const key = JSON.stringify(filters)
   const { data, error } = useLoad(() => api('GET', '/leads' + qs({ ...forApi(filters), limit: 25, offset })), [key, offset, tick])
   if (error && !data) return <ErrorBox error={error} />
@@ -188,11 +190,11 @@ function Table({ filters, offset, tick, selected, onSelect, onPage }) {
       <div className="table-wrap">
         <table>
           <thead>
-            <tr><th>#</th><th>Company</th><th>Main contact</th><th>Type</th><th>State</th><th>Source</th><th>Added</th><th>Assigned to</th><th>Stage</th></tr>
+            <tr><th>#</th><th>Company</th><th>Main contact</th><th>Type</th><th>State</th><th>Source</th><th>Added</th><th>Assigned to</th><th>Stage</th><th aria-label="Open" /></tr>
           </thead>
           <tbody>
             {data.data.map((l) => (
-              <tr key={l.id} className={`row-link ${selected?.id === l.id ? 'on' : ''}`} tabIndex={0} onClick={() => onSelect(l)} onKeyDown={(e) => e.key === 'Enter' && onSelect(l)}>
+              <tr key={l.id} className={`row-link ${selected?.id === l.id ? 'on' : ''}`} tabIndex={0} title="Click for a quick look, double-click to open" onClick={() => onSelect(l)} onDoubleClick={() => navigate(`/leads/${l.id}`)} onKeyDown={(e) => e.key === 'Enter' && onSelect(l)}>
                 <td className="muted">{l.reference}</td>
                 <td><strong>{l.company}</strong><div className="muted small">{l.entity_id}</div></td>
                 <td>{l.contacts[0]?.name}<div className="muted small">{l.contacts[0]?.phone || l.contacts[0]?.email}</div></td>
@@ -202,9 +204,10 @@ function Table({ filters, offset, tick, selected, onSelect, onPage }) {
                 <td>{fmtDate(l.created_at)}</td>
                 <td><span className="who-cell"><Avatar name={l.assignee_name} size={22} />{l.assignee_name || 'Nobody'}</span></td>
                 <td><Stage stage={l.stage} /></td>
+                <td className="row-actions"><Link className="btn btn-sm btn-primary" to={`/leads/${l.id}`} onClick={(e) => e.stopPropagation()}>Open</Link></td>
               </tr>
             ))}
-            {data.data.length === 0 && <tr><td colSpan="9"><Empty>No leads match these filters.</Empty></td></tr>}
+            {data.data.length === 0 && <tr><td colSpan="10"><Empty>No leads match these filters.</Empty></td></tr>}
           </tbody>
         </table>
       </div>
