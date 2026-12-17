@@ -62,8 +62,8 @@ export default function Leads() {
 
         <div className="toolbar">
           <div className="seg">
-            <button className={view === 'kanban' ? 'on' : ''} onClick={() => set({ view: 'kanban', offset: '' })}>Board</button>
-            <button className={view === 'table' ? 'on' : ''} onClick={() => set({ view: 'table', offset: '' })}>Table</button>
+            <button className={view === 'kanban' ? 'on' : ''} onClick={() => set({ view: 'kanban', offset: '' })}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M8 8v8M12 8v5M16 8v8" /></svg>Board</button>
+            <button className={view === 'table' ? 'on' : ''} onClick={() => set({ view: 'table', offset: '' })}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></svg>Table</button>
           </div>
           <form onSubmit={(e) => { e.preventDefault(); set({ q: search.trim(), offset: '' }) }}>
             <input className="input" type="search" placeholder="Company, CIN, contact, email, phone" aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -88,7 +88,7 @@ export default function Leads() {
             <option value="none">Nobody</option>
             {users.data?.data.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
           </select>
-          <button className="btn btn-sm" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Fewer filters' : 'More filters'}</button>
+          <button className="btn btn-sm" aria-expanded={more} onClick={() => setMore(!more)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>{more ? 'Fewer filters' : 'Filter'}</button>
           {active > 0 && <button className="btn btn-sm" onClick={() => setParams({ view })}>Clear filters</button>}
         </div>
         {more && (
@@ -146,6 +146,7 @@ function Board({ filters, tick, selected, onSelect, onMoved }) {
           }}
         >
           <h2><StageDot stage={s} />{label(s)} <span className="muted">{data[i].total}</span></h2>
+          {s === 'new' && <Link to="/leads/new" className="col-add" aria-label="Add a lead" title="Add a lead">+</Link>}
           {data[i].data.map((l) => (
             <article
               key={l.id}
@@ -162,8 +163,8 @@ function Board({ filters, tick, selected, onSelect, onMoved }) {
               <strong>{l.company}</strong>
               <p>{l.contacts[0]?.name}{l.contacts.length > 1 ? ` +${l.contacts.length - 1}` : ''} · {[l.city, l.state].filter(Boolean).join(', ') || 'No location'}</p>
               <footer>
-                <Avatar name={l.assignee_name} size={22} />
-                <span className="muted">#{l.reference} · {fmtDate(l.created_at)}</span>
+                <Avatar name={l.assignee_name} size={30} />
+                <span className="muted">#{l.reference} · {new Date(l.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
                 <Link className="card-open" to={`/leads/${l.id}`} onClick={(e) => e.stopPropagation()} draggable={false}>Open →</Link>
               </footer>
             </article>
@@ -226,7 +227,7 @@ function LeadPanel({ lead, onClose, onSaved }) {
         <Link to={`/leads/${lead.id}`} className="btn btn-sm btn-primary">Open lead</Link>
       </div>
       <div className="profile">
-        <Avatar name={main?.name} size={64} />
+        <Avatar name={main?.name} size={90} />
         <strong>{main?.name}</strong>
         <span className="muted">{lead.company}</span>
         <div className="tags center"><Tag value={lead.entity_type} /><Tag value={lead.source} />{lead.contacts.length > 1 && <Tag>{lead.contacts.length} contacts</Tag>}</div>

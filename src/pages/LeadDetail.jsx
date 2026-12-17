@@ -213,7 +213,7 @@ export default function LeadDetail() {
 
       <aside className="panel" aria-label="Contact and notes">
         <div className="profile">
-          <Avatar name={main?.name} size={64} />
+          <Avatar name={main?.name} size={90} />
           <strong>{main?.name}</strong>
           <span className="muted small">Main contact</span>
           <div className="tags center"><Tag value={l.entity_type} /><Tag value={l.source} />{l.contacts.length > 1 && <Tag>{l.contacts.length} contacts</Tag>}</div>

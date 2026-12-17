@@ -115,6 +115,7 @@ export default function Layout() {
           </>
         )}
 
+        <NavLink to="/leads/new" className="side-add">+ New lead</NavLink>
         <div className="side-user">
           {isMock && canSwitchMode && (
             <span className="demo-note">Demo data · <button className="link" onClick={leaveDemo}>Leave the demo</button></span>
