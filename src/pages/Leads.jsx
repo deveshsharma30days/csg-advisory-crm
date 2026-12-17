@@ -221,7 +221,7 @@ function Table({ filters, offset, tick, selected, onSelect, onPage }) {
 function LeadPanel({ lead, onClose, onSaved }) {
   const main = lead.contacts[0]
   return (
-    <aside className="panel" aria-label={`Lead ${lead.company}`}>
+    <aside className="panel sheet" aria-label={`Lead ${lead.company}`}>
       <div className="panel-top">
         <button className="icon-btn" onClick={onClose} aria-label="Close panel">✕</button>
         <Link to={`/leads/${lead.id}`} className="btn btn-sm btn-primary">Open lead</Link>

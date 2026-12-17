@@ -539,3 +539,79 @@ td { padding: 12px 20px; }
 .composer { height: 46px; align-items: center; padding: 0 6px 0 12px; }
 .card { box-shadow: none; }
 .tile { box-shadow: none; border-radius: 8px; }
+
+/* ---- Phone: installable web app -------------------------------------------- */
+.m-only, .m-only-block { display: none; }
+button.side-item { border: 0; background: none; font: inherit; width: 100%; cursor: pointer; text-align: left; }
+@media (max-width: 760px) {
+  html, body, #root { height: auto; min-height: 100%; }
+  body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+  /* typing in a box must not zoom the page on iPhone */
+  input, select, textarea, .input, .field input, .field select, .field textarea, .qf input, .qf select, .qf textarea, .composer input, .side-search input { font-size: 16px !important; }
+  .m-only { display: grid; } .m-only-block { display: block; } .m-hide { display: none !important; }
+
+  /* the icon rail becomes a bar along the bottom */
+  .app { display: block; height: auto; min-height: 100vh; min-height: 100dvh; }
+  .rail { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; flex-direction: row; justify-content: space-around; align-items: center; gap: 0; height: calc(58px + env(safe-area-inset-bottom)); padding: 0 6px env(safe-area-inset-bottom); background: #fff; border-right: 0; border-top: 1px solid var(--line); }
+  .rail-logo, .rail-end { display: none; }
+  .rail-link { width: 56px; height: 46px; }
+  .rail-link.active::before { left: 14px; right: 14px; top: -7px; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
+  .rail-badge { right: 8px; }
+
+  /* the list sidebar becomes a full-screen menu */
+  .side { display: none; }
+  .side.open { display: flex; position: fixed; inset: 0 0 calc(58px + env(safe-area-inset-bottom)) 0; z-index: 25; background: #fff; border: 0; padding: calc(14px + env(safe-area-inset-top)) 16px 16px; overflow-y: auto; }
+  .side-item { height: 42px; font-size: 15px; }
+  .side-add { margin-top: 16px; }
+
+  .main { height: auto; overflow: visible; padding: calc(16px + env(safe-area-inset-top)) 14px calc(84px + env(safe-area-inset-bottom)); }
+  .page-head { margin: calc(-16px - env(safe-area-inset-top)) -14px 14px; padding: calc(16px + env(safe-area-inset-top)) 14px 14px; flex-direction: column; align-items: stretch; gap: 12px; }
+  .page-head + .tabs { margin: 0 -14px 14px; padding: 0 14px; }
+  .narrow > .page-head, form.narrow > .page-head { margin: 0 0 14px; padding: 0; }
+  h1 { font-size: 19px; }
+  .head-actions { gap: 8px; }
+  .head-actions .btn, .head-actions .input { flex: 1 1 auto; }
+  .tabs { gap: 22px; scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; }
+  .toolbar > *, .toolbar form, .toolbar .input { flex: 1 1 140px; min-width: 0; }
+  .toolbar .seg { flex: 1 1 100%; } .toolbar .seg button { flex: 1; justify-content: center; }
+  .toolbar .input[type='search'] { width: 100%; }
+  .toolbar.filters-more label { flex: 1 1 140px; }
+  .tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .two-col, .stage-rows, .form-grid { grid-template-columns: 1fr; }
+  .card { padding: 14px; } .card.flush { overflow-x: auto; }
+  th, td { padding: 10px 12px; } table { min-width: 520px; } .docreq table, .modal table { min-width: 0; }
+  .btn { height: 42px; } .btn-sm { height: 36px; }
+
+  /* board: one column at a time, swipe sideways */
+  .board { grid-template-columns: repeat(6, 84vw); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -14px; padding: 0 14px 10px; -webkit-overflow-scrolling: touch; }
+  .column { scroll-snap-align: center; }
+
+  /* side panels */
+  .with-panel, .with-panel.open { display: block; margin: 0; min-height: 0; }
+  .panel-main { padding: 0; }
+  .panel { position: static; height: auto; border: 0; border-radius: 10px; margin-top: 14px; padding: 16px; }
+  .panel.sheet { position: fixed; inset: 0 0 calc(58px + env(safe-area-inset-bottom)) 0; z-index: 24; margin: 0; border-radius: 0; overflow-y: auto; padding-top: calc(14px + env(safe-area-inset-top)); }
+  .notes { min-height: 220px; } .bubbles { max-height: 320px; }
+  .pipeline { flex-direction: row; overflow-x: auto; gap: 14px; padding: 10px 12px; } .step { flex: none; } .step + .step::before { display: none; }
+
+  /* quotation editor: form first, document below */
+  .qgrid { grid-template-columns: 1fr; } .pv { position: static; }
+  .fbar { top: 0; } .doc { height: 78vh; }
+  .pv .bar { flex-direction: column; align-items: stretch; } .outs { flex-wrap: wrap; } .outs .btn, .outs .more { flex: 1 1 auto; } .outs .more summary { width: 100%; }
+  .menu { left: 0; right: 0; width: auto; }
+  .qf .it { grid-template-columns: 1fr 64px 36px; } .qf .it label:first-child { grid-column: 1 / -1; }
+  .start { grid-template-columns: 1fr; }
+
+  /* dialogs slide up from the bottom */
+  .modal-back { padding: 0; place-items: end stretch; }
+  .modal, .modal.wide { max-width: none; border-radius: 16px 16px 0 0; max-height: 92vh; max-height: 92dvh; padding-bottom: env(safe-area-inset-bottom); }
+  .tpl-grid { grid-template-columns: 1fr; } .tpl-shot { height: 300px; } .tpl-shot iframe { transform: scale(0.42); }
+  .docrow { grid-template-columns: 1fr 28px; } .docrow > input:nth-child(2), .docrow .check { grid-column: 1; }
+  .contact-row, .item-row, .item-row.two { grid-template-columns: 1fr 28px; }
+  .docreq-head { flex-direction: column; } .docreq .row-actions .btn { flex: 1 1 auto; }
+  .toast { bottom: calc(70px + env(safe-area-inset-bottom)); width: calc(100% - 28px); }
+  .auth-page { padding: 16px; align-items: start; padding-top: calc(40px + env(safe-area-inset-top)); }
+  .portal { padding: env(safe-area-inset-top) 12px 30px; } .portal-card { padding: 18px; } .portal-docs li { flex-direction: column; align-items: stretch; } .portal-docs .btn { width: 100%; }
+}
+/* opened from the home screen: no browser bars, so keep clear of the notch */
+@media (display-mode: standalone) { body { user-select: none; -webkit-user-select: none; } input, textarea, [contenteditable], .bubble p, td, dd, .contact-line a { user-select: text; -webkit-user-select: text; } }

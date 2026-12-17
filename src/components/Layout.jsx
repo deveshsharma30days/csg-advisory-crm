@@ -29,6 +29,8 @@ export default function Layout() {
   const { pathname, search } = useLocation()
   const [counts, setCounts] = useState({})
   const [q, setQ] = useState('')
+  const [menu, setMenu] = useState(false) // the sidebar as a drawer, on phones
+  useEffect(() => setMenu(false), [pathname, search])
 
   // Counts for the sidebar. Refreshed when the page changes.
   useEffect(() => {
@@ -72,18 +74,19 @@ export default function Layout() {
       <nav className="rail" aria-label="Main">
         <div className="rail-logo" title="CSG Advisory CRM">C</div>
         {rail.map(([to, icon, text]) => (
-          <NavLink key={to} to={to} end={to === '/'} className="rail-link" title={text} aria-label={text}>
+          <NavLink key={to} to={to} end={to === '/'} className={`rail-link ${['/import', '/outlook', '/admin/users'].includes(to) ? 'm-hide' : ''}`} title={text} aria-label={text}>
             <I d={ICONS[icon]} />
             {to === '/tasks' && counts.overdue > 0 && <span className="rail-badge">{counts.overdue}</span>}
           </NavLink>
         ))}
+        <button className={`rail-link m-only ${menu ? 'active' : ''}`} onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu}><I d="M4 7h16|M4 12h16|M4 17h16" /></button>
         <div className="rail-end">
           <Avatar name={user.name} size={30} />
           <button className="rail-link" onClick={logout} title="Sign out" aria-label="Sign out"><I d={ICONS.out} /></button>
         </div>
       </nav>
 
-      <aside className="side">
+      <aside className={`side ${menu ? 'open' : ''}`}>
         <form className="side-search" onSubmit={(e) => { e.preventDefault(); navigate(`/leads?view=table&q=${encodeURIComponent(q)}`) }}>
           <input type="search" placeholder="Search leads…" aria-label="Search leads" value={q} onChange={(e) => setQ(e.target.value)} />
         </form>
@@ -115,6 +118,12 @@ export default function Layout() {
           </>
         )}
 
+        <div className="m-only-block">
+          <div className="side-label">More</div>
+          <Item to="/import">Import from Excel</Item>
+          <Item to="/outlook">My Outlook</Item>
+          <button className="side-item" onClick={logout}>Sign out</button>
+        </div>
         <NavLink to="/leads/new" className="side-add">+ New lead</NavLink>
         <div className="side-user">
           {isMock && canSwitchMode && (
