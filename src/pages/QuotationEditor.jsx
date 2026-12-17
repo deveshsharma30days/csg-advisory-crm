@@ -301,7 +301,7 @@ function SendModal({ q, form, out, pdfName, subject, record, onClose }) {
         <button className="btn" onClick={() => { out.copyMail(); setHow('Copied into Outlook') }}>Copy for email, then paste it into Outlook</button>
         <a className="btn" href={compose} target="_blank" rel="noopener noreferrer">Open a new Outlook email (To and subject filled in)</a>
         <button className="btn" onClick={() => { out.eml(toList); setHow('Outlook file') }}>Download as an Outlook file (.eml)</button>
-        <button className="btn" onClick={() => out.pdf()}>Save the PDF to attach ({pdfName})</button>
+        <button className="btn" onClick={() => out.pdf()}>Save the PDF to attach<small>{pdfName}</small></button>
       </div>
       <div className="panel-label left">2. After you have pressed Send in Outlook</div>
       <button className="btn btn-primary btn-block" disabled={!toList.length} onClick={() => record(toList, ccList, how || 'Sent by the agent')}>Record as sent</button>
