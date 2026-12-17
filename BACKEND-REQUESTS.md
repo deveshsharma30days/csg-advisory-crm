@@ -1,0 +1,150 @@
+# Message for the backend team: what the CRM frontend needs next
+
+Hi team,
+
+The frontend now follows the API guide. Three things have been decided on our
+side that need backend support. Until then the frontend covers them itself,
+in the browser, and marks them as such on screen.
+
+1. The quotation **templates are made in the frontend** (three designs, the
+   agent picks one). The backend does not need to draw the quotation any
+   more: it stores the wording and numbers, keeps a **log** of what was sent,
+   and stores the **file in S3**.
+2. A few boxes of the quotation have **no field in the API** yet.
+3. A new feature: **asking a client for documents**, with a client upload
+   portal that puts files straight into S3.
+
+Paths below are suggestions. Please change names to fit your conventions.
+
+
+## 1. Quotations: send log and file storage
+
+Today the frontend records a send with `POST /quotations/{id}/email`
+(method `file`) followed by `POST /quotations/{id}/mark-sent`. That works, but
+the server also builds its own email and PDF, which we no longer use, and
+nothing records which file the client actually received.
+
+Please add:
+
+| Call | Purpose |
+| --- | --- |
+| `POST /quotations/{id}/files/upload-url` with `{ file_name, content_type, size }` | Returns a one-time S3 upload link and the `s3_key`. The browser uploads the PDF (and the HTML) directly. |
+| `POST /quotations/{id}/sends` with `{ to, cc, method, template, file_name, s3_key, subject }` | Logs one send. Moves a draft or ready quotation to `sent` and the lead to `quoted`, as mark-sent does now. `method`: `outlook_paste`, `eml`, `other`. |
+| `GET /quotations/{id}/sends` | The log, newest first: who, when, to whom, template, file name. |
+| `GET /quotations/{id}/sends/{send_id}/file` | A short-lived S3 download link for the stored file. |
+
+Timeline: `quotation_sent` should carry `file_name` and `template`.
+
+If the Outlook draft flow (`method: "outlook"`) stays, it needs to accept our
+HTML as the body and our PDF as the attachment (by `s3_key`), instead of
+drawing its own.
+
+
+## 2. Quotation fields that are missing
+
+These are in the quotation form (they come from the CSG Quotation Generator)
+but the API refuses unknown fields, so they live in the browser only. They are
+lost on another computer.
+
+Per quotation, inside the content:
+
+| Proposed field | What it is |
+| --- | --- |
+| `template` | `executive`, `letterhead` or `vivid`. Which design was chosen. |
+| `payment_link`, `payment_label` | Adds a "Pay Now" button under the fee table. |
+| `why_us.points` | List of key points, shown with ticks. |
+| `why_us.stats` | List of `{ value, label }`, such as "500+ / clients". |
+| `style` | Optional object: `{ color, color2, footer_color, footer_style }` to override the template's colours. |
+| `formats` | Optional object: per box, `{ bold, italic, underline, size, color }`. |
+
+Text formatting: the API understands `**bold**`. The form also offers italic,
+underline, size and colour on selected words, written as `[i]…[/i]`,
+`[u]…[/u]`, `[size=20]…[/size]`, `[color=#rrggbb]…[/color]`. Today we strip
+these before saving and keep the formatted text in the browser. Please store
+them as typed (the frontend draws them). No server rendering is needed.
+
+In the quotation settings (once for the firm):
+
+| Proposed field | What it is |
+| --- | --- |
+| `logo_url` | Public link of the logo, used in emails. |
+| `logo_mode`, `logo_text_dark`, `logo_text_color` | Image or text logo. |
+| `tagline` | Line below the logo. |
+| `tax_reg_label`, `tax_reg_number` | For example `TRN` or `GSTIN`, printed in the signature. |
+| `email_2`, `phone_2` | Second contact line in the signature. |
+
+Other points:
+
+- **More templates of wording.** `GET /quotation-types` has three fixed codes.
+  We need to add more (for example "UAE company setup") and a blank one:
+  `POST /quotation-types` and `DELETE /quotation-types/{code}`.
+- **Draft history.** The form keeps "earlier versions" in the browser when a
+  preset replaces the wording. A server-side history of a draft would be
+  better (`GET /quotations/{id}/versions`).
+
+Questions:
+
+1. May `items[].quantity` be a decimal (the generator allowed 0.5, 1.5)?
+2. May a `scope.sections[]` entry have an empty `heading` (bullets with no
+   sub-heading)?
+3. Bank details are firm-wide and admin-only. Do we need them per quotation?
+
+
+## 3. New: asking a client for documents
+
+An agent opens a lead, presses "Ask for documents", types the names of the
+documents needed (free text, any number, editable later), and gets a link.
+The client opens the link, proves who they are with a one-time code sent to
+the phone number or email we already hold, and uploads each document. Files
+go directly to a private S3 bucket. The agent then accepts each file or asks
+for it again with a reason.
+
+The frontend for all of this is built and runs on a stand-in in the browser.
+`src/docs/store.js` holds one function per call below.
+
+For the CRM (signed-in users):
+
+| Call | Purpose |
+| --- | --- |
+| `GET /leads/{id}/document-requests` | Requests of a lead, with their items. |
+| `POST /leads/{id}/document-requests` with `{ title, contact_id, note, expires_in_days, items: [{ name, note, required }] }` | Creates a request. Returns it with `portal_url`. |
+| `PATCH /document-requests/{id}` with `{ title, note, status, items }` | Rename, add or remove items; close or reopen. An item that has a file cannot be removed. |
+| `POST /document-requests/{id}/items/{item_id}/accept` | Marks the file accepted. |
+| `POST /document-requests/{id}/items/{item_id}/reject` with `{ reason }` | Asks for it again. The client sees the reason. |
+| `GET /document-requests/{id}/items/{item_id}/file` | A short-lived S3 download link. |
+
+For the client portal (no CRM account, the link's token identifies the request):
+
+| Call | Purpose |
+| --- | --- |
+| `GET /portal/{token}` | Before sign-in: firm name, request title, company, masked phone and email, open or closed. No document names. |
+| `POST /portal/{token}/code` with `{ value }` | `value` is a phone number or email. If it matches the contact, sends a 6-digit code by SMS or email. Always answer the same way, so the link cannot be used to test numbers. |
+| `POST /portal/{token}/verify` with `{ code }` | Returns a portal session token, valid for about an hour, for this request only. |
+| `GET /portal/{token}/request` | The items with their status. |
+| `POST /portal/{token}/items/{item_id}/upload-url` with `{ file_name, content_type, size }` | A one-time S3 upload link. |
+| `POST /portal/{token}/items/{item_id}/uploaded` | Confirms the upload; the item becomes `uploaded`. |
+
+Item statuses: `pending`, `uploaded`, `accepted`, `rejected`.
+Timeline kinds: `documents_requested`, `document_uploaded`,
+`document_accepted`, `document_rejected`.
+
+Security we are counting on:
+
+- Private bucket, encryption at rest, links that expire in minutes.
+- The token is long and random; the link expires (default 14 days) and can be
+  closed by the agent.
+- Limits on code requests and wrong codes, per token and per network.
+- File limits enforced on the server too: PDF, JPG, PNG, 10 MB (please confirm
+  the limits you want), and a virus scan before the file can be downloaded.
+- An SMS and email provider for the codes.
+- CORS for the portal's address, since clients are not signed in to the CRM.
+
+
+## 4. Already known, for completeness
+
+- The deployed frontend calls the API through its own address
+  (`/api/v1` forwarded by Vercel), because `CORS_ORIGINS` does not include
+  it. Either is fine; tell us if you prefer a direct call.
+- For Outlook: `OUTLOOK_REDIRECT_URL` must be the frontend's `/outlook` page.
+
+Thank you.

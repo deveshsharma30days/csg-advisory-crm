@@ -301,6 +301,33 @@ tbody tr:last-child td { border-bottom: 0; }
 .tpl-shot { display: block; height: 380px; overflow: hidden; border-radius: 8px; background: #e9ebef; position: relative; margin-bottom: 6px; }
 .tpl-shot iframe { position: absolute; left: 0; top: 0; width: 820px; height: 1100px; border: 0; transform: scale(0.345); transform-origin: 0 0; pointer-events: none; }
 
+/* Documents asked from a client, and the client's upload page */
+.notice.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.docreq { border-top: 1px solid var(--line); padding: 14px 0 4px; }
+.docreq-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; margin-bottom: 10px; }
+.docreq .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.docreq .row-actions .btn { margin: 0; }
+.docreq td { padding: 9px 8px 9px 0; }
+.progress { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin: 8px 0; }
+.progress span { display: block; height: 100%; background: #22c55e; }
+.docrow { display: grid; grid-template-columns: 1.2fr 1.4fr auto 28px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.docrow input[type='text'], .docrow > input { font: inherit; height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); min-width: 0; }
+.docrow .check { margin: 0; align-items: center; white-space: nowrap; }
+.portal { min-height: 100vh; background: var(--bg); padding: 0 16px 40px; }
+.portal-head { max-width: 620px; margin: 0 auto; padding: 22px 0 16px; display: flex; gap: 12px; align-items: center; }
+.portal-head .rail-logo { margin: 0; }
+.portal-head div { display: flex; flex-direction: column; line-height: 1.3; }
+.portal-head strong { color: var(--ink); font-size: 15px; }
+.portal-head span { color: var(--muted); font-size: 12px; }
+.portal-card { max-width: 620px; margin: 0 auto; background: var(--surface); border-radius: 14px; padding: 24px; box-shadow: 0 10px 30px rgba(16, 24, 40, 0.06); }
+.portal-card h1 { margin-bottom: 6px; }
+.portal-card .field input { height: 40px; font-size: 15px; }
+.portal-note { background: var(--bg); border-radius: 8px; padding: 10px 12px; margin: 10px 0; white-space: pre-wrap; }
+.portal-docs { list-style: none; margin: 12px 0; padding: 0; }
+.portal-docs li { display: flex; justify-content: space-between; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.portal-docs strong { color: var(--ink); font-size: 14px; }
+.portal-docs .btn { flex: none; }
+
 /* Modal */
 .modal-back { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.35); display: grid; place-items: center; padding: 20px; z-index: 20; }
 .modal { background: var(--surface); border-radius: 14px; width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(16, 24, 40, 0.2); }

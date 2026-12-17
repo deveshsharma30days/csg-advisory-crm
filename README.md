@@ -58,6 +58,23 @@ on the server and registered at Microsoft.
 - `src/lib/format.js`: money (paise), dates, labels, timeline sentences.
 - `src/pages/`, `src/components/`: the screens. `src/styles.css`: all styling.
 
+## Made in the UI because the backend has no API for it yet
+
+`BACKEND-REQUESTS.md` is the message to the backend team listing all of this.
+
+- **Quotation templates** (`src/quote/`): three designs drawn in the browser
+  (`render.js`), picked in a modal with live samples. The form and its
+  formatting bar, presets and outputs come from the CSG Quotation Generator.
+  The backend stores the wording and numbers; the template choice, colours,
+  payment link, "why us" key points and stats, and italic / underline / size /
+  colour are kept in this browser only (`model.js`).
+- **Send log**: who a quotation went to and the PDF's name are shown from this
+  browser; the server only records that it was sent.
+- **Documents from a client** (`src/docs/store.js`, lead > Documents tab,
+  `/portal/<token>`): a stand-in. Requests and uploaded files stay in the
+  browser, the code is shown on screen instead of being sent, and the link
+  works only on the same computer.
+
 ## Not done or not tested
 
 - Nothing has been run against the real API with a signed-in user. All screens

@@ -14,6 +14,7 @@ import ImportLeads from './pages/ImportLeads.jsx'
 import Quotations from './pages/Quotations.jsx'
 import QuotationEditor from './pages/QuotationEditor.jsx'
 import Outlook from './pages/Outlook.jsx'
+import Portal from './pages/Portal.jsx'
 import Users from './pages/admin/Users.jsx'
 import Defaults from './pages/admin/Defaults.jsx'
 import Settings from './pages/admin/Settings.jsx'
@@ -39,6 +40,8 @@ createRoot(document.getElementById('root')).render(
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
+          {/* The client's own page: reached by link, no CRM account */}
+          <Route path="/portal/:token" element={<Portal />} />
           <Route path="/change-password" element={<Protected allowTemp><ChangePassword /></Protected>} />
           <Route element={<Protected><Layout /></Protected>}>
             <Route path="/" element={<Dashboard />} />

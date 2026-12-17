@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, isMock } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
+import LeadDocuments from '../components/LeadDocuments.jsx'
 import Notes from '../components/Notes.jsx'
 import StageSelect from '../components/StageSelect.jsx'
 import TaskList from '../components/TaskList.jsx'
@@ -105,6 +106,7 @@ export default function LeadDetail() {
             ['tasks', 'Tasks', openTasks],
             ['quotations', 'Quotations', quotes.data?.total],
             ['emails', 'Emails', emails.data?.total],
+            ['documents', 'Documents'],
             ['details', 'Company details'],
           ]}
         />
@@ -174,6 +176,8 @@ export default function LeadDetail() {
             </table>
           </section>
         )}
+
+        {tab === 'documents' && <LeadDocuments lead={l} />}
 
         {tab === 'details' && (
           <>
