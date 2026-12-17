@@ -636,3 +636,6 @@ td.pick input, th.pick input { width: 16px; height: 16px; cursor: pointer; }
 .esc-text { margin: 8px 0 0; white-space: pre-wrap; color: var(--ink); }
 .esc-done { margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); white-space: pre-wrap; font-size: 13px; }
 .esc-cell { max-width: 340px; white-space: pre-wrap; }
+.lead-mail { overflow-wrap: anywhere; }
+.lead-card p:has(+ .lead-mail) { margin-bottom: 2px; }
+td .lead-mail, td .lead-mail-phone { white-space: nowrap; overflow-wrap: normal; }

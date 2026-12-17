@@ -171,6 +171,7 @@ function Board({ filters, tick, selected, onSelect, onMoved }) {
               <div className="tags"><Tag value={l.entity_type} /><Tag value={l.source} /></div>
               <strong>{l.company} <EscalatedMark lead={l} /></strong>
               <p>{l.contacts[0]?.name}{l.contacts.length > 1 ? ` +${l.contacts.length - 1}` : ''} · {[l.city, l.state].filter(Boolean).join(', ') || 'No location'}</p>
+              <p className="lead-mail">{l.contacts[0]?.email || 'No email'}</p>
               <footer>
                 <Avatar name={l.assignee_name} size={30} />
                 <span className="muted">#{l.reference} · {new Date(l.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
@@ -221,7 +222,7 @@ function Table({ filters, offset, tick, selected, onSelect, onPage, people, onAs
             <thead>
               <tr>
                 {people && <th className="pick"><input type="checkbox" aria-label="Select all on this page" checked={all} onChange={() => setPicked(all ? [] : ids)} /></th>}
-                <th>#</th><th>Company</th><th>Main contact</th><th>Type</th><th>State</th><th>Source</th><th>Added</th><th>Assigned to</th><th>Stage</th><th aria-label="Open" />
+                <th>#</th><th>Company</th><th>Main contact</th><th>Type</th><th>Sector</th><th>Source</th><th>Added</th><th>Assigned to</th><th>Stage</th><th aria-label="Open" />
               </tr>
             </thead>
             <tbody>
@@ -230,9 +231,9 @@ function Table({ filters, offset, tick, selected, onSelect, onPage, people, onAs
                   {people && <td className="pick" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${l.company}`} checked={chosen.includes(l.id)} onChange={() => toggle(l.id)} /></td>}
                   <td className="muted">{l.reference}</td>
                   <td><strong>{l.company}</strong> <EscalatedMark lead={l} /><div className="muted small">{l.entity_id}</div></td>
-                  <td>{l.contacts[0]?.name}<div className="muted small">{l.contacts[0]?.phone || l.contacts[0]?.email}</div></td>
+                  <td>{l.contacts[0]?.name}<div className="muted small lead-mail-phone">{l.contacts[0]?.phone || 'No mobile'}</div><div className="muted small lead-mail">{l.contacts[0]?.email || 'No email'}</div></td>
                   <td><Tag value={l.entity_type} /></td>
-                  <td>{l.state || '—'}</td>
+                  <td>{l.sector || '—'}</td>
                   <td>{label(l.source)}</td>
                   <td>{fmtDate(l.created_at)}</td>
                   <td><span className="who-cell"><Avatar name={l.assignee_name} size={22} />{l.assignee_name || 'Nobody'}</span></td>
