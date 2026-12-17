@@ -42,7 +42,7 @@ export function takeDemoRole() {
   return role
 }
 
-let handlers = { onSignedOut() {}, onPasswordChange() {} }
+let handlers = { onSignedOut() {}, onPasswordChange() {}, onForbidden() {} }
 export const setAuthHandlers = (h) => (handlers = h)
 
 const GENERAL = { code: 'unknown', message: 'Something went wrong. Please try again.' }
@@ -81,6 +81,8 @@ async function send(method, path, { body, form, blob } = {}) {
   if (requestId) console.error(`API ${method} ${path} failed: ${status} ${error.code}, X-Request-ID ${requestId}`)
   if (status === 401 && path !== '/auth/login') handlers.onSignedOut()
   if (error.code === 'password_change_required') handlers.onPasswordChange()
+  // The user's own role may have changed: the app loads it again.
+  else if (status === 403) handlers.onForbidden?.()
   throw error
 }
 

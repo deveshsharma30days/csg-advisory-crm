@@ -7,7 +7,7 @@ import { buildSeed } from './seed.js'
 import { buildCtx, fromContent, inWords, loadExtras, loadFirm } from '../../quote/model.js'
 import { docPage, emlFile, renderQuotation, subjectLine } from '../../quote/render.js'
 
-const KEY = 'csgcrm.mock.v3'
+const KEY = 'csgcrm.mock.v4'
 const uid = () => crypto.randomUUID()
 const now = () => new Date().toISOString()
 const today = (plus = 0) => new Date(Date.now() + plus * 86400000).toISOString().slice(0, 10)
@@ -46,7 +46,13 @@ const byNewest = (a, b) => b.created_at.localeCompare(a.created_at)
 const userView = ({ password, ...u }) => u
 const sessionUser = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, must_change_password: u.must_change_password })
 const nameOf = (db, id) => db.users.find((u) => u.id === id)?.name ?? null
-const leadView = (db, l) => ({ ...l, assignee_name: nameOf(db, l.assigned_to) })
+const leadView = (db, l) => ({ ...l, assignee_name: nameOf(db, l.assigned_to), open_escalations: db.escalations.filter((e) => e.lead_id === l.id && !e.resolved_at).length })
+const escalationView = (db, e) => {
+  const l = db.leads.find((x) => x.id === e.lead_id)
+  return { ...e, lead_reference: l.reference, lead_name: l.company, assigned_to: l.assigned_to, assignee_name: nameOf(db, l.assigned_to), raiser_name: nameOf(db, e.raised_by), resolver_name: nameOf(db, e.resolved_by) }
+}
+// Who may read an escalation: admins, whoever raised it, and the agent the lead is with now.
+const mayRead = (db, user, e) => isAdmin(user) || e.raised_by === user.id || db.leads.find((l) => l.id === e.lead_id)?.assigned_to === user.id
 const taskView = (db, t) => ({ ...t, lead_name: db.leads.find((l) => l.id === t.lead_id)?.company || '', assignee_name: nameOf(db, t.assigned_to) })
 const noteView = (db, n) => ({ ...n, author_name: nameOf(db, n.author_id) })
 const emailView = (db, e) => ({ ...e, creator_name: nameOf(db, e.created_by) })
@@ -151,7 +157,16 @@ const tidy = (c) => {
 }
 
 // ---- routes -------------------------------------------------------------
-const admin = (ctx) => ctx.user.role === 'admin' || fail(403, 'forbidden', 'Only an admin can do this')
+const isAdmin = (u) => u.role === 'admin' || u.role === 'super_admin'
+const admin = (ctx) => isAdmin(ctx.user) || fail(403, 'forbidden', 'Only an admin can do this')
+const ROLES = [
+  { code: 'agent', name: 'Agent', description: 'Works on all leads' },
+  { code: 'admin', name: 'Admin', description: 'Also assigns leads, manages agents and changes quotation settings' },
+  { code: 'super_admin', name: 'Super admin', description: 'Also manages admins' },
+]
+// May this user give the role to someone (and so manage people who have it)?
+const canGive = (user, role) => (user.role === 'super_admin' ? true : user.role === 'admin' ? role === 'agent' : false)
+const forbidden = () => fail(403, 'forbidden', 'You may not do this')
 const lead = (db, id) => db.leads.find((l) => l.id === id) || notFound()
 const quote = (db, id) => db.quotations.find((q) => q.id === id) || notFound()
 const newerExists = (db, q) => db.quotations.some((x) => x.number === q.number && x.revision > q.revision)
@@ -193,14 +208,16 @@ const routes = [
   }],
 
   ['GET', '/users', ({ db }) => ({ data: [...db.users].sort((a, b) => b.active - a.active || a.name.localeCompare(b.name)).map(userView) })],
+  ['GET', '/roles', ({ user }) => ({ data: ROLES.map((r) => ({ ...r, can_assign: canGive(user, r.code) })) })],
   ['POST', '/users', (ctx) => {
     admin(ctx)
-    const { db, body } = ctx
+    const { db, user, body } = ctx
     const f = {}
     if (!/^\S+@\S+\.\S+$/.test(body.email || '')) f.email = 'must be a valid email address'
     if (!body.name?.trim()) f.name = 'is required'
-    if (!['admin', 'agent'].includes(body.role)) f.role = 'must be admin or agent'
+    if (!ROLES.some((r) => r.code === body.role)) f.role = 'is not a role'
     if (Object.keys(f).length) invalid(f)
+    if (!canGive(user, body.role)) forbidden()
     if (db.users.some((u) => u.email === body.email.toLowerCase())) fail(409, 'email_taken', 'A user with this email exists')
     const password = tempPassword()
     const u = { id: uid(), email: body.email.toLowerCase(), name: body.name.trim(), designation: body.designation || '', phone: body.phone || '', role: body.role, active: true, must_change_password: true, created_at: now(), password }
@@ -209,13 +226,19 @@ const routes = [
   }],
   ['PATCH', '/users/:id', (ctx, id) => {
     admin(ctx)
-    const { db, body } = ctx
+    const { db, user, body } = ctx
+    onlyFields(body, ['name', 'designation', 'phone', 'role', 'active'])
     const u = db.users.find((x) => x.id === id) || notFound()
+    // An admin cannot manage admins or super admins, except their own name,
+    // designation and phone.
+    if (!canGive(user, u.role) && !(u.id === user.id && !('role' in body) && !('active' in body))) forbidden()
+    if ('role' in body && !ROLES.some((r) => r.code === body.role)) invalid({ role: 'is not a role' })
+    if ('role' in body && body.role !== u.role && !canGive(user, body.role)) forbidden()
     const next = { ...u }
     for (const k of ['name', 'designation', 'phone', 'role', 'active']) if (body[k] != null) next[k] = body[k]
     if (!next.name.trim()) invalid({ name: 'is required' })
-    const adminsLeft = db.users.filter((x) => (x.id === id ? next : x).active && (x.id === id ? next : x).role === 'admin').length
-    if (!adminsLeft) fail(409, 'last_admin', 'The last active admin must stay')
+    const left = db.users.filter((x) => (x.id === id ? next : x).active && (x.id === id ? next : x).role === 'super_admin').length
+    if (!left) fail(409, 'last_admin', 'The last active super admin cannot be demoted or deactivated')
     Object.assign(u, next)
     if (!u.active) for (const t of Object.keys(db.sessions)) if (db.sessions[t] === id) delete db.sessions[t]
     return userView(u)
@@ -223,6 +246,7 @@ const routes = [
   ['POST', '/users/:id/reset-password', (ctx, id) => {
     admin(ctx)
     const u = ctx.db.users.find((x) => x.id === id) || notFound()
+    if (!canGive(ctx.user, u.role)) forbidden()
     u.password = tempPassword()
     u.must_change_password = true
     return { user: userView(u), temporary_password: u.password }
@@ -242,6 +266,7 @@ const routes = [
         (!q.sector || l.sector.toLowerCase() === q.sector.toLowerCase()) &&
         (!who || (who === 'none' ? !l.assigned_to : l.assigned_to === who)) &&
         (!q.import_id || l.import_id === q.import_id) &&
+        (!q.escalated || (q.escalated === 'true') === db.escalations.some((e) => e.lead_id === l.id && !e.resolved_at)) &&
         (!q.incorporated_from || (l.incorporated_on && l.incorporated_on >= q.incorporated_from)) &&
         (!q.incorporated_to || (l.incorporated_on && l.incorporated_on <= q.incorporated_to)) &&
         (!q.created_from || l.created_at >= new Date(q.created_from).toISOString()) &&
@@ -301,6 +326,62 @@ const routes = [
     l.lost_reason = body.stage === 'lost' ? body.lost_reason.trim() : ''
     l.updated_at = now()
     return leadView(db, l)
+  }],
+  ['PUT', '/leads/assignee', (ctx) => {
+    admin(ctx)
+    const { db, user, body } = ctx
+    onlyFields(body, ['lead_ids', 'user_id'])
+    const f = {}
+    if (!('user_id' in body)) f.user_id = 'is required'
+    else if (body.user_id && !db.users.some((u) => u.id === body.user_id && u.active)) f.user_id = 'must be an active user'
+    if (!Array.isArray(body.lead_ids) || body.lead_ids.length < 1 || body.lead_ids.length > 500) f.lead_ids = 'must hold 1 to 500 leads'
+    else if (body.lead_ids.some((id) => !db.leads.some((l) => l.id === id))) f.lead_ids = 'holds a lead that does not exist'
+    if (Object.keys(f).length) invalid(f)
+    let assigned = 0, unchanged = 0
+    for (const id of new Set(body.lead_ids)) {
+      const l = lead(db, id)
+      if ((l.assigned_to || null) === (body.user_id || null)) { unchanged++; continue }
+      log(db, id, user, 'lead_assigned', { from: nameOf(db, l.assigned_to), to: nameOf(db, body.user_id) })
+      l.assigned_to = body.user_id || null
+      l.updated_at = now()
+      assigned++
+    }
+    return { assigned, unchanged }
+  }],
+  ['POST', '/leads/:id/escalations', ({ db, user, body }, id) => {
+    const l = lead(db, id)
+    onlyFields(body, ['reason'])
+    const reason = (body.reason || '').trim()
+    if (reason.length < 1 || reason.length > 5000) invalid({ reason: 'must be 1 to 5000 characters' })
+    const e = { id: uid(), lead_id: id, reason, raised_by: user.id, created_at: now(), resolution: '', resolved_by: null, resolved_at: null }
+    db.escalations.push(e)
+    log(db, id, user, 'escalation_raised', { escalation_id: e.id, assignee: nameOf(db, l.assigned_to) })
+    return [201, escalationView(db, e)]
+  }],
+  ['GET', '/escalations', ({ db, user, query: q }) => {
+    if (q.status && !['open', 'resolved'].includes(q.status)) fail(400, 'bad_request', 'status has an invalid value')
+    const me = (v) => (v === 'me' ? user.id : v)
+    const list = db.escalations
+      .filter((e) => mayRead(db, user, e))
+      .map((e) => escalationView(db, e))
+      .filter((e) =>
+        (!q.status || (q.status === 'open') === !e.resolved_at) &&
+        (!q.lead_id || e.lead_id === q.lead_id) &&
+        (!q.assigned_to || (q.assigned_to === 'none' ? !e.assigned_to : e.assigned_to === me(q.assigned_to))) &&
+        (!q.raised_by || e.raised_by === me(q.raised_by)))
+      .sort(byNewest)
+    return page(list, q)
+  }],
+  ['POST', '/escalations/:id/resolve', ({ db, user, body }, id) => {
+    const e = db.escalations.find((x) => x.id === id)
+    if (!e || !mayRead(db, user, e)) notFound()
+    onlyFields(body, ['resolution'])
+    const text = (body.resolution || '').trim()
+    if (text.length < 1 || text.length > 5000) invalid({ resolution: 'must be 1 to 5000 characters' })
+    if (e.resolved_at) fail(409, 'already_resolved', 'It is already resolved')
+    Object.assign(e, { resolution: text, resolved_by: user.id, resolved_at: now() })
+    log(db, e.lead_id, user, 'escalation_resolved', { escalation_id: e.id, assignee: nameOf(db, db.leads.find((l) => l.id === e.lead_id)?.assigned_to) })
+    return escalationView(db, e)
   }],
   ['PUT', '/leads/:id/assignee', (ctx, id) => {
     admin(ctx)
@@ -370,7 +451,7 @@ const routes = [
     if (!file) invalid({ file: 'is required' })
     if (!/\.xlsx$/i.test(file.name)) invalid({ file: 'must be an .xlsx file' })
     const to = form.get('assigned_to') || null
-    if (to && to !== user.id && user.role !== 'admin') fail(403, 'forbidden', 'Only an admin can do this')
+    if (to && to !== user.id && !isAdmin(user)) fail(403, 'forbidden', 'Only an admin can do this')
     // The mock cannot read Excel. It adds one sample lead so the flow can be seen.
     const imp = { id: uid(), filename: file.name, total_rows: 3, leads_created: 1, leads_skipped: 1, contacts_created: 1,
       problems: [{ row: 4, column: 'dateOfIncorporation', message: '"31-31-2026" is not a date, so it was left empty', skipped: false }],

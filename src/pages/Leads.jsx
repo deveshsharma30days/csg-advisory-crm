@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, isMock, qs } from '../api/client.js'
+import { useAuth } from '../auth/AuthContext.jsx'
+import { EscalatedMark } from '../components/Escalations.jsx'
 import Notes from '../components/Notes.jsx'
 import StageSelect, { useStageChange } from '../components/StageSelect.jsx'
-import { Avatar, ContactLines, Empty, ErrorBox, Pager, SampleChip, Stage, StageDot, Tag, useLoad } from '../components/ui.jsx'
+import { Avatar, ContactLines, Empty, ErrorBox, Modal, Pager, SampleChip, Stage, StageDot, Tag, useLoad } from '../components/ui.jsx'
 import { ENTITY_TYPES, SOURCES, STAGES, fmtDate, label } from '../lib/format.js'
 
-const FILTERS = ['q', 'stage', 'source', 'entity_type', 'assigned_to', 'state', 'sector', 'incorporated_from', 'incorporated_to', 'created_from', 'created_to', 'import_id']
+const FILTERS = ['q', 'stage', 'source', 'entity_type', 'assigned_to', 'escalated', 'state', 'sector', 'incorporated_from', 'incorporated_to', 'created_from', 'created_to', 'import_id']
 const MORE = ['state', 'sector', 'incorporated_from', 'incorporated_to', 'created_from', 'created_to']
 
 // The page keeps "added from / to" as dates. The API wants times:
@@ -27,6 +29,8 @@ export default function Leads() {
   const [error, setError] = useState(null)
   const [tick, setTick] = useState(0)
   const users = useLoad(() => api('GET', '/users'), [])
+  const { isAdmin } = useAuth()
+  const people = users.data?.data.filter((u) => u.active) || []
 
   const set = (patch) => {
     const next = { view, ...filters, ...patch }
@@ -86,7 +90,12 @@ export default function Leads() {
             <option value="">Anyone</option>
             <option value="me">Me</option>
             <option value="none">Nobody</option>
-            {users.data?.data.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            {people.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </select>
+          <select className="input" aria-label="Escalated" value={filters.escalated} onChange={(e) => set({ escalated: e.target.value, offset: '' })}>
+            <option value="">Escalated or not</option>
+            <option value="true">Escalated</option>
+            <option value="false">Not escalated</option>
           </select>
           <button className="btn btn-sm" aria-expanded={more} onClick={() => setMore(!more)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>{more ? 'Fewer filters' : 'Filter'}</button>
           {active > 0 && <button className="btn btn-sm" onClick={() => setParams({ view })}>Clear filters</button>}
@@ -108,7 +117,7 @@ export default function Leads() {
         {view === 'kanban' ? (
           <Board filters={filters} tick={tick} selected={selected} onSelect={setSelected} onMoved={refresh} />
         ) : (
-          <Table filters={filters} offset={offset} tick={tick} selected={selected} onSelect={setSelected} onPage={(o) => set({ offset: o || '' })} />
+          <Table filters={filters} offset={offset} tick={tick} selected={selected} onSelect={setSelected} onPage={(o) => set({ offset: o || '' })} people={isAdmin ? people : null} onAssigned={() => refresh()} />
         )}
       </div>
 
@@ -160,7 +169,7 @@ function Board({ filters, tick, selected, onSelect, onMoved }) {
               aria-label={`${l.company}, ${label(l.stage)}`}
             >
               <div className="tags"><Tag value={l.entity_type} /><Tag value={l.source} /></div>
-              <strong>{l.company}</strong>
+              <strong>{l.company} <EscalatedMark lead={l} /></strong>
               <p>{l.contacts[0]?.name}{l.contacts.length > 1 ? ` +${l.contacts.length - 1}` : ''} · {[l.city, l.state].filter(Boolean).join(', ') || 'No location'}</p>
               <footer>
                 <Avatar name={l.assignee_name} size={30} />
@@ -180,40 +189,115 @@ function Board({ filters, tick, selected, onSelect, onMoved }) {
   )
 }
 
-function Table({ filters, offset, tick, selected, onSelect, onPage }) {
+// people is the list of active users for admins, and null for agents: only
+// admins get the checkboxes and "Assign to".
+function Table({ filters, offset, tick, selected, onSelect, onPage, people, onAssigned }) {
   const navigate = useNavigate()
   const key = JSON.stringify(filters)
   const { data, error } = useLoad(() => api('GET', '/leads' + qs({ ...forApi(filters), limit: 25, offset })), [key, offset, tick])
+  const [picked, setPicked] = useState([]) // lead ids on this page
+  const [assign, setAssign] = useState(false)
+  const [done, setDone] = useState('')
+  useEffect(() => setPicked([]), [key, offset])
   if (error && !data) return <ErrorBox error={error} />
   if (!data) return <p className="muted">Loading…</p>
+  const ids = data.data.map((l) => l.id)
+  const chosen = picked.filter((id) => ids.includes(id))
+  const all = ids.length > 0 && chosen.length === ids.length
+  const toggle = (id) => setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id])
   return (
-    <section className="card flush">
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr><th>#</th><th>Company</th><th>Main contact</th><th>Type</th><th>State</th><th>Source</th><th>Added</th><th>Assigned to</th><th>Stage</th><th aria-label="Open" /></tr>
-          </thead>
-          <tbody>
-            {data.data.map((l) => (
-              <tr key={l.id} className={`row-link ${selected?.id === l.id ? 'on' : ''}`} tabIndex={0} title="Click for a quick look, double-click to open" onClick={() => onSelect(l)} onDoubleClick={() => navigate(`/leads/${l.id}`)} onKeyDown={(e) => e.key === 'Enter' && onSelect(l)}>
-                <td className="muted">{l.reference}</td>
-                <td><strong>{l.company}</strong><div className="muted small">{l.entity_id}</div></td>
-                <td>{l.contacts[0]?.name}<div className="muted small">{l.contacts[0]?.phone || l.contacts[0]?.email}</div></td>
-                <td><Tag value={l.entity_type} /></td>
-                <td>{l.state || '—'}</td>
-                <td>{label(l.source)}</td>
-                <td>{fmtDate(l.created_at)}</td>
-                <td><span className="who-cell"><Avatar name={l.assignee_name} size={22} />{l.assignee_name || 'Nobody'}</span></td>
-                <td><Stage stage={l.stage} /></td>
-                <td className="row-actions"><Link className="btn btn-sm btn-primary" to={`/leads/${l.id}`} onClick={(e) => e.stopPropagation()}>Open</Link></td>
+    <>
+      {done && <p className="notice ok" role="status">{done}</p>}
+      {people && chosen.length > 0 && (
+        <div className="bulk-bar">
+          <strong>{chosen.length} selected</strong>
+          <button className="btn btn-sm btn-primary" onClick={() => setAssign(true)}>Assign to…</button>
+          <button className="btn btn-sm" onClick={() => setPicked([])}>Clear</button>
+        </div>
+      )}
+      <section className="card flush">
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                {people && <th className="pick"><input type="checkbox" aria-label="Select all on this page" checked={all} onChange={() => setPicked(all ? [] : ids)} /></th>}
+                <th>#</th><th>Company</th><th>Main contact</th><th>Type</th><th>State</th><th>Source</th><th>Added</th><th>Assigned to</th><th>Stage</th><th aria-label="Open" />
               </tr>
-            ))}
-            {data.data.length === 0 && <tr><td colSpan="10"><Empty>No leads match these filters.</Empty></td></tr>}
-          </tbody>
-        </table>
-      </div>
-      <Pager {...data} onChange={onPage} />
-    </section>
+            </thead>
+            <tbody>
+              {data.data.map((l) => (
+                <tr key={l.id} className={`row-link ${selected?.id === l.id ? 'on' : ''}`} tabIndex={0} title="Click for a quick look, double-click to open" onClick={() => onSelect(l)} onDoubleClick={() => navigate(`/leads/${l.id}`)} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onSelect(l)}>
+                  {people && <td className="pick" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${l.company}`} checked={chosen.includes(l.id)} onChange={() => toggle(l.id)} /></td>}
+                  <td className="muted">{l.reference}</td>
+                  <td><strong>{l.company}</strong> <EscalatedMark lead={l} /><div className="muted small">{l.entity_id}</div></td>
+                  <td>{l.contacts[0]?.name}<div className="muted small">{l.contacts[0]?.phone || l.contacts[0]?.email}</div></td>
+                  <td><Tag value={l.entity_type} /></td>
+                  <td>{l.state || '—'}</td>
+                  <td>{label(l.source)}</td>
+                  <td>{fmtDate(l.created_at)}</td>
+                  <td><span className="who-cell"><Avatar name={l.assignee_name} size={22} />{l.assignee_name || 'Nobody'}</span></td>
+                  <td><Stage stage={l.stage} /></td>
+                  <td className="row-actions"><Link className="btn btn-sm btn-primary" to={`/leads/${l.id}`} onClick={(e) => e.stopPropagation()}>Open</Link></td>
+                </tr>
+              ))}
+              {data.data.length === 0 && <tr><td colSpan={people ? 11 : 10}><Empty>No leads match these filters.</Empty></td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <Pager {...data} onChange={onPage} />
+      </section>
+      {assign && (
+        <AssignModal
+          ids={chosen}
+          people={people}
+          onClose={() => setAssign(false)}
+          onDone={(text) => { setAssign(false); setPicked([]); setDone(text); onAssigned() }}
+        />
+      )}
+    </>
+  )
+}
+
+// Gives the selected leads to one person, or to nobody. All or nothing.
+function AssignModal({ ids, people, onClose, onDone }) {
+  const [to, setTo] = useState('')
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const n = (count) => `${count} lead${count === 1 ? '' : 's'}`
+  const send = (user_id) => {
+    setBusy(true)
+    setError(null)
+    api('PUT', '/leads/assignee', { lead_ids: ids, user_id })
+      .then((r) => {
+        const name = people.find((u) => u.id === user_id)?.name
+        const first = user_id ? `${r.assigned} assigned` : `${r.assigned} unassigned`
+        const rest = r.unchanged ? `, ${r.unchanged} already ${user_id ? `with ${name}` : 'with nobody'}` : user_id ? ` to ${name}` : ''
+        onDone(first + rest + '.')
+      })
+      .catch((err) => {
+        setBusy(false)
+        setError(err.fields ? { message: err.fields.user_id ? `This person cannot be chosen: ${err.fields.user_id}.` : `Nothing was changed. One of the leads is no longer valid: ${err.fields.lead_ids}.` } : err)
+      })
+  }
+  return (
+    <Modal
+      title={`Assign ${n(ids.length)}`}
+      onClose={onClose}
+      footer={<>
+        <button className="btn" disabled={busy} onClick={() => send(null)}>Unassign</button>
+        <button className="btn btn-primary" disabled={!to || busy} onClick={() => send(to)}>Assign</button>
+      </>}
+    >
+      <ErrorBox error={error} />
+      <label className="field">
+        <span>Assign to</span>
+        <select autoFocus value={to} onChange={(e) => setTo(e.target.value)}>
+          <option value="">Choose a person</option>
+          {people.map((u) => <option key={u.id} value={u.id}>{u.name}{u.designation ? ` · ${u.designation}` : ''}</option>)}
+        </select>
+        <small className="muted">The assignee shows who is responsible. Everyone can still see and work on these leads. “Unassign” leaves them with nobody.</small>
+      </label>
+    </Modal>
   )
 }
 
@@ -230,6 +314,7 @@ function LeadPanel({ lead, onClose, onSaved }) {
         <Avatar name={main?.name} size={90} />
         <strong>{main?.name}</strong>
         <span className="muted">{lead.company}</span>
+        <EscalatedMark lead={lead} />
         <div className="tags center"><Tag value={lead.entity_type} /><Tag value={lead.source} />{lead.contacts.length > 1 && <Tag>{lead.contacts.length} contacts</Tag>}</div>
       </div>
       <ContactLines contact={main} />

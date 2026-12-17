@@ -5,8 +5,10 @@
 
 // Demo sign-ins for the in-browser mock. They open nothing real.
 export const DEMO_USERS = [
+  { email: 'superadmin.demo@example.com', password: 'demo-super-admin-password', name: 'Demo Super Admin', role: 'super_admin', designation: 'Managing Director', phone: '+91 00000 00000' },
   { email: 'admin.demo@example.com', password: 'demo-admin-password', name: 'Demo Admin', role: 'admin', designation: 'Director', phone: '+91 00000 00001' },
   { email: 'agent.demo@example.com', password: 'demo-agent-password', name: 'Demo Agent', role: 'agent', designation: 'Compliance Manager', phone: '+91 00000 00002' },
+  { email: 'agent2.demo@example.com', password: 'demo-agent-two-password', name: 'Demo Agent Two', role: 'agent', designation: 'Compliance Executive', phone: '+91 00000 00003' },
 ]
 
 const uid = () => crypto.randomUUID()
@@ -112,10 +114,10 @@ export function buildSeed() {
     id: uid(), email: u.email, name: u.name, designation: u.designation, phone: u.phone, role: u.role,
     active: true, must_change_password: false, created_at: iso(now - (60 - i) * day), password: u.password,
   }))
-  const [admin, agent] = users
+  const [, admin, agent] = users
   const importId = uid()
   const db = {
-    users, sessions: {}, leads: [], notes: [], tasks: [], timeline: [], quotations: [], emails: [],
+    users, sessions: {}, leads: [], notes: [], tasks: [], timeline: [], quotations: [], emails: [], escalations: [],
     imports: [{
       id: importId, filename: 'sample-leads.xlsx', total_rows: 16, leads_created: 12, leads_skipped: 0, contacts_created: 16,
       problems: [], created_by: admin.id, created_at: iso(now - 27 * day),
@@ -157,6 +159,19 @@ export function buildSeed() {
     const at = (f) => created + span * f
     log(lead.id, created, admin, 'lead_created', { source, ...(lead.import_id ? { import_id: importId } : {}) })
     if (assigned) log(lead.id, at(0.1), admin, 'lead_assigned', { from: null, to: assigned.name })
+    // A few escalations, so the pages have something to show.
+    if (i === 3 || i === 7 || i === 12) {
+      const raiser = i === 7 ? agent : admin
+      const done = i === 12
+      const e = {
+        id: uid(), lead_id: lead.id, reason: ['Client has waited a week for a call back.', 'Director asked twice for the fee break-up and has not received it.', 'Documents were promised by Monday and are still pending.'][i % 3],
+        raised_by: raiser.id, created_at: iso(at(0.7)), resolution: done ? 'Called the client and sent the documents.' : '',
+        resolved_by: done ? agent.id : null, resolved_at: done ? iso(at(0.9)) : null,
+      }
+      db.escalations.push(e)
+      log(lead.id, at(0.7), raiser, 'escalation_raised', { escalation_id: e.id, assignee: assigned ? assigned.name : null })
+      if (done) log(lead.id, at(0.9), agent, 'escalation_resolved', { escalation_id: e.id, assignee: assigned ? assigned.name : null })
+    }
     if (stage === 'new') return
     const note = { id: uid(), lead_id: lead.id, author_id: owner.id, body: 'Called the director. Explained the yearly compliances and asked for a convenient time to send the quotation.', created_at: iso(at(0.25)) }
     db.notes.push(note)

@@ -75,6 +75,7 @@ export default function Login() {
           <div className="demo-box">
             <strong>Demo</strong>
             <span className="muted">See how the CRM works on made-up data. Nothing you do there reaches the real system.</span>
+            <button type="button" className="btn btn-block" onClick={() => enterDemo('super_admin')}>Open the demo as a super admin</button>
             <button type="button" className="btn btn-block" onClick={() => enterDemo('admin')}>Open the demo as an admin</button>
             <button type="button" className="btn btn-block" onClick={() => enterDemo('agent')}>Open the demo as an agent</button>
           </div>

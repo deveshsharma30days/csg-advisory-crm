@@ -38,7 +38,7 @@ const TAG_TONES = {
   private_limited: 'blue', llp: 'purple', opc: 'orange', other: 'grey',
   excel: 'green', phone: 'teal', whatsapp: 'green', email: 'blue', referral: 'coral', event: 'orange',
   draft: 'grey', ready: 'orange', sent: 'blue', accepted: 'green', rejected: 'coral', superseded: 'grey',
-  admin: 'purple', agent: 'blue',
+  super_admin: 'coral', admin: 'purple', agent: 'blue',
 }
 export const Tag = ({ value, children }) => <span className={`tag ${TAG_TONES[value] || 'grey'}`}>{children ?? label(value)}</span>
 

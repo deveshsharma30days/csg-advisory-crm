@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, isMock } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
+import { EscalateModal, EscalationItem, ResolveModal } from '../components/Escalations.jsx'
 import LeadDocuments from '../components/LeadDocuments.jsx'
 import Notes from '../components/Notes.jsx'
 import StageSelect from '../components/StageSelect.jsx'
@@ -16,7 +17,9 @@ export default function LeadDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { isAdmin } = useAuth()
-  const [tab, setTab] = useState('timeline')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState(params.get('tab') || 'timeline')
+  const [resolve, setResolve] = useState(null)
   const [tick, setTick] = useState(0)
   const [error, setError] = useState(null)
   const [modal, setModal] = useState('')
@@ -30,6 +33,8 @@ export default function LeadDetail() {
   const tasks = useLoad(() => api('GET', `/tasks?lead_id=${id}&limit=50`), [id, tick])
   const quotes = useLoad(() => api('GET', `/quotations?lead_id=${id}&limit=50`), [id, tick])
   const emails = useLoad(() => api('GET', `/leads/${id}/emails?limit=50`), [id, tick])
+  // Only the escalations this user may read. Others see just the count on the lead.
+  const escalations = useLoad(() => api('GET', `/escalations?lead_id=${id}&limit=100`), [id, tick])
 
   if (lead.error && !lead.data) return <><Link to="/leads" className="back">← Leads</Link><ErrorBox error={lead.error} /></>
   if (!lead.data) return <p className="muted">Loading…</p>
@@ -44,6 +49,15 @@ export default function LeadDetail() {
   const stage = PIPELINE.indexOf(l.stage)
   const openTasks = tasks.data?.data.filter((t) => !t.completed_at).length
   const accepted = quotes.data?.data.some((q) => q.status === 'accepted')
+  const readableOpen = escalations.data?.data.filter((e) => !e.resolved_at).length
+  // After raising or resolving, the lead's own count is loaded again.
+  const escalationChanged = () => {
+    setModal('')
+    setResolve(null)
+    setTab('escalations')
+    lead.reload()
+    bump()
+  }
 
   // A plain {} uses the lead's company type and main contact. The dialog is
   // only needed to pick another contact, or a type when the lead's is "other".
@@ -75,11 +89,18 @@ export default function LeadDetail() {
             <StageSelect lead={l} onSaved={saved} />
             <Link to={`/leads/${id}/edit`} className="btn">Edit</Link>
             <button className="btn" onClick={() => setModal('task')}>Add task</button>
+            <button className="btn btn-danger-soft" onClick={() => setModal('escalate')}>Escalate</button>
             <button className="btn btn-primary" onClick={() => (needsChoice ? (setStart({ type: l.entity_type === 'other' ? 'private_limited' : '', contact_id: main.id }), setModal('quote')) : startQuote())}>New quotation</button>
           </div>
         </header>
         <ErrorBox error={error} />
 
+        {l.open_escalations > 0 && (
+          <p className="notice danger">
+            This lead is escalated{l.open_escalations > 1 ? ` (${l.open_escalations} open)` : ''}.
+            {readableOpen > 0 && tab !== 'escalations' && <button className="btn btn-sm" onClick={() => setTab('escalations')}>See why</button>}
+          </p>
+        )}
         {l.stage === 'lost' ? (
           <p className="notice"><StageDot stage="lost" /> Lost: {l.lost_reason}</p>
         ) : (
@@ -106,6 +127,7 @@ export default function LeadDetail() {
             ['tasks', 'Tasks', openTasks],
             ['quotations', 'Quotations', quotes.data?.total],
             ['emails', 'Emails', emails.data?.total],
+            ['escalations', 'Escalations', l.open_escalations],
             ['documents', 'Documents'],
             ['details', 'Company details'],
           ]}
@@ -177,6 +199,20 @@ export default function LeadDetail() {
           </section>
         )}
 
+        {tab === 'escalations' && (
+          <section className="card">
+            <div className="card-head"><h2>Escalations</h2><button className="btn btn-sm" onClick={() => setModal('escalate')}>Escalate</button></div>
+            <ErrorBox error={escalations.error} />
+            {l.open_escalations > 0 && readableOpen === 0 && <p className="muted">This lead is escalated. The reason can be read by {l.assignee_name ? `${l.assignee_name}, ` : ''}the person who raised it and the admins.</p>}
+            {escalations.data?.data.length > 0 && (
+              <ul className="esc-list">
+                {escalations.data.data.map((e) => <EscalationItem key={e.id} e={e} onResolve={setResolve} />)}
+              </ul>
+            )}
+            {escalations.data?.data.length === 0 && !l.open_escalations && <Empty>No escalations on this lead.</Empty>}
+          </section>
+        )}
+
         {tab === 'documents' && <LeadDocuments lead={l} />}
 
         {tab === 'details' && (
@@ -242,6 +278,8 @@ export default function LeadDetail() {
       </aside>
 
       {modal === 'task' && <TaskModal leadId={id} onClose={() => setModal('')} onSaved={() => { setModal(''); setTab('tasks'); bump() }} />}
+      {modal === 'escalate' && <EscalateModal lead={l} suggestAssign={isAdmin} onClose={() => setModal('')} onSaved={escalationChanged} />}
+      {resolve && <ResolveModal escalation={resolve} onClose={() => setResolve(null)} onSaved={escalationChanged} />}
       {modal === 'quote' && (
         <Modal
           title="Start a quotation"

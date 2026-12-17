@@ -18,13 +18,14 @@ const ICONS = {
   import: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4|M17 8l-5-5-5 5|M12 3v12',
   mail: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z|m3 7 9 6 9-6',
   admin: 'M4 6h10|M18 6h2|M4 12h4|M12 12h8|M4 18h12|M16 4v4|M10 10v4|M18 16v4',
+  alert: 'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z|M12 9v4|M12 17h.01',
   out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4|m16 17 5-5-5-5|M21 12H9',
 }
 
 const total = (path) => api('GET', path).then((r) => r.total).catch(() => null)
 
 export default function Layout() {
-  const { user, isAdmin, logout } = useAuth()
+  const { user, isAdmin, roleName, logout } = useAuth()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const [counts, setCounts] = useState({})
@@ -52,11 +53,24 @@ export default function Layout() {
     return () => (live = false)
   }, [pathname])
 
+  // Open escalations: for an agent those on their leads, for admins all.
+  // The server does not push, so ask on each page, on focus and every minute.
+  const [escalated, setEscalated] = useState(null)
+  useEffect(() => {
+    let live = true
+    const ask = () => total(`/escalations?status=open${isAdmin ? '' : '&assigned_to=me'}&limit=1`).then((n) => live && setEscalated(n))
+    ask()
+    const timer = setInterval(ask, 60000)
+    window.addEventListener('focus', ask)
+    return () => { live = false; clearInterval(timer); window.removeEventListener('focus', ask) }
+  }, [isAdmin, pathname])
+
   const rail = [
     ['/', 'home', 'My day'],
     ['/leads', 'leads', 'Leads'],
     ['/quotations', 'quotes', 'Quotations'],
     ['/tasks', 'tasks', 'Tasks'],
+    ['/escalations', 'alert', 'Escalations'],
     ['/import', 'import', 'Import from Excel'],
     ['/outlook', 'mail', 'My Outlook'],
     ...(isAdmin ? [['/admin/users', 'admin', 'Admin']] : []),
@@ -74,9 +88,10 @@ export default function Layout() {
       <nav className="rail" aria-label="Main">
         <div className="rail-logo" title="CSG Advisory CRM">C</div>
         {rail.map(([to, icon, text]) => (
-          <NavLink key={to} to={to} end={to === '/'} className={`rail-link ${['/import', '/outlook', '/admin/users'].includes(to) ? 'm-hide' : ''}`} title={text} aria-label={text}>
+          <NavLink key={to} to={to} end={to === '/'} className={`rail-link ${['/escalations', '/import', '/outlook', '/admin/users'].includes(to) ? 'm-hide' : ''}`} title={text} aria-label={text}>
             <I d={ICONS[icon]} />
             {to === '/tasks' && counts.overdue > 0 && <span className="rail-badge">{counts.overdue}</span>}
+            {to === '/escalations' && escalated > 0 && <span className="rail-badge">{escalated}</span>}
           </NavLink>
         ))}
         <button className={`rail-link m-only ${menu ? 'active' : ''}`} onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu}><I d="M4 7h16|M4 12h16|M4 17h16" /></button>
@@ -94,6 +109,7 @@ export default function Layout() {
         <div className="side-label">My work</div>
         <Item to="/leads?view=table&assigned_to=me&stage=new" count={counts.myNew}><span className="shape star" />My new leads</Item>
         <Item to="/tasks" count={counts.myTasks} alert={counts.overdue > 0}><span className="shape ring" />My open tasks</Item>
+        <Item to="/escalations" count={escalated} alert><span className="shape bang" />Escalations</Item>
         <Item to="/leads?view=table&assigned_to=none" ><span className="shape tri" />Not assigned</Item>
 
         <div className="side-label">Leads by stage</div>
@@ -131,7 +147,7 @@ export default function Layout() {
           )}
           <strong>{user.name}</strong>
           <span>{user.email}</span>
-          <span className="muted">{label(user.role)} · <NavLink to="/change-password">Change password</NavLink></span>
+          <span className="muted">{roleName(user.role)} · <NavLink to="/change-password">Change password</NavLink></span>
         </div>
       </aside>
 

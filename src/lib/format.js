@@ -46,6 +46,8 @@ export function timelineText({ kind, data: d = {} }) {
     case 'quotation_resent': return `${q} sent again to ${(d.to || []).join(', ')}.`
     case 'quotation_accepted': return `${q} accepted by the client.`
     case 'quotation_rejected': return `${q} declined by the client.${d.reason ? ` Reason: ${d.reason}` : ''}`
+    case 'escalation_raised': return `Escalated: this lead needs attention${d.assignee ? ` (it is with ${d.assignee})` : ' (nobody is assigned)'}.`
+    case 'escalation_resolved': return 'Escalation resolved.'
     default: return label(kind) + '.'
   }
 }
