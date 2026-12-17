@@ -1,23 +1,23 @@
-import React from 'react'
+import React, { Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthContext.jsx'
 import Layout from './components/Layout.jsx'
 import Login from './pages/Login.jsx'
-import ChangePassword from './pages/ChangePassword.jsx'
+const ChangePassword = lazy(() => import('./pages/ChangePassword.jsx'))
 import Dashboard from './pages/Dashboard.jsx'
-import Tasks from './pages/Tasks.jsx'
-import Leads from './pages/Leads.jsx'
-import LeadForm from './pages/LeadForm.jsx'
-import LeadDetail from './pages/LeadDetail.jsx'
-import ImportLeads from './pages/ImportLeads.jsx'
-import Quotations from './pages/Quotations.jsx'
-import QuotationEditor from './pages/QuotationEditor.jsx'
-import Outlook from './pages/Outlook.jsx'
-import Portal from './pages/Portal.jsx'
-import Users from './pages/admin/Users.jsx'
-import Defaults from './pages/admin/Defaults.jsx'
-import Settings from './pages/admin/Settings.jsx'
+const Tasks = lazy(() => import('./pages/Tasks.jsx'))
+const Leads = lazy(() => import('./pages/Leads.jsx'))
+const LeadForm = lazy(() => import('./pages/LeadForm.jsx'))
+const LeadDetail = lazy(() => import('./pages/LeadDetail.jsx'))
+const ImportLeads = lazy(() => import('./pages/ImportLeads.jsx'))
+const Quotations = lazy(() => import('./pages/Quotations.jsx'))
+const QuotationEditor = lazy(() => import('./pages/QuotationEditor.jsx'))
+const Outlook = lazy(() => import('./pages/Outlook.jsx'))
+const Portal = lazy(() => import('./pages/Portal.jsx'))
+const Users = lazy(() => import('./pages/admin/Users.jsx'))
+const Defaults = lazy(() => import('./pages/admin/Defaults.jsx'))
+const Settings = lazy(() => import('./pages/admin/Settings.jsx'))
 import './styles.css'
 
 // Signed in, and not stuck on a temporary password.
@@ -38,6 +38,8 @@ createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <AuthProvider>
       <BrowserRouter>
+        {/* Each screen is downloaded when it is first opened, so the first page shows quickly */}
+        <Suspense fallback={<p className="muted" style={{ padding: 24 }}>Loading…</p>}>
         <Routes>
           <Route path="/login" element={<Login />} />
           {/* The client's own page: reached by link, no CRM account */}
@@ -60,6 +62,7 @@ createRoot(document.getElementById('root')).render(
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   </React.StrictMode>,

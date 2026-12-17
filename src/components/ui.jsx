@@ -103,3 +103,23 @@ export function Pager({ total, limit, offset, onChange }) {
 
 export const Empty = ({ children }) => <p className="empty">{children}</p>
 export const SampleChip = () => <span className="sample-chip" title="Demo data in this browser. Not connected to the real server.">Demo data</span>
+
+// A contact's mobile number and email, always shown in full, each with a
+// one-click copy. "Not given" is shown rather than hiding the line.
+export function ContactLines({ contact }) {
+  const [copied, setCopied] = useState('')
+  const copy = (what, text) => navigator.clipboard.writeText(text).then(() => { setCopied(what); setTimeout(() => setCopied(''), 2000) }, () => {})
+  const row = (what, text, value, href) => (
+    <div className="contact-line">
+      <span>{text}</span>
+      {value ? <a href={href}>{value}</a> : <em>Not given</em>}
+      {value && <button type="button" className="btn btn-sm" onClick={() => copy(what, value)}>{copied === what ? 'Copied' : 'Copy'}</button>}
+    </div>
+  )
+  return (
+    <div className="contact-lines">
+      {row('phone', 'Mobile', contact?.phone, `tel:${String(contact?.phone || '').replace(/[^+\d]/g, '')}`)}
+      {row('email', 'Email', contact?.email, `mailto:${contact?.email}`)}
+    </div>
+  )
+}

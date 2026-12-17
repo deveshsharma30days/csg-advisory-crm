@@ -7,7 +7,7 @@ import Notes from '../components/Notes.jsx'
 import StageSelect from '../components/StageSelect.jsx'
 import TaskList from '../components/TaskList.jsx'
 import TaskModal from '../components/TaskModal.jsx'
-import { Avatar, Empty, ErrorBox, Field, Modal, Pager, SampleChip, StageDot, Tabs, Tag, useLoad } from '../components/ui.jsx'
+import { Avatar, ContactLines, Empty, ErrorBox, Field, Modal, Pager, SampleChip, StageDot, Tabs, Tag, useLoad } from '../components/ui.jsx'
 import { STAGES, fmtDate, fmtDateTime, label, money, quoteName, timelineText } from '../lib/format.js'
 
 const PIPELINE = STAGES.slice(0, 5)
@@ -215,9 +215,13 @@ export default function LeadDetail() {
         <div className="profile">
           <Avatar name={main?.name} size={64} />
           <strong>{main?.name}</strong>
-          <span className="muted small">{[main?.phone, main?.email].filter(Boolean).join(' · ')}</span>
+          <span className="muted small">Main contact</span>
           <div className="tags center"><Tag value={l.entity_type} /><Tag value={l.source} />{l.contacts.length > 1 && <Tag>{l.contacts.length} contacts</Tag>}</div>
         </div>
+        <ContactLines contact={main} />
+        {l.contacts.slice(1).map((c) => (
+          <div className="other-contact" key={c.id}><strong>{c.name}</strong><ContactLines contact={c} /></div>
+        ))}
         <dl className="facts one">
           <div>
             <dt>Assigned to</dt>

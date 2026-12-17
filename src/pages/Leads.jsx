@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api, isMock, qs } from '../api/client.js'
 import Notes from '../components/Notes.jsx'
 import StageSelect, { useStageChange } from '../components/StageSelect.jsx'
-import { Avatar, Empty, ErrorBox, Pager, SampleChip, Stage, StageDot, Tag, useLoad } from '../components/ui.jsx'
+import { Avatar, ContactLines, Empty, ErrorBox, Pager, SampleChip, Stage, StageDot, Tag, useLoad } from '../components/ui.jsx'
 import { ENTITY_TYPES, SOURCES, STAGES, fmtDate, label } from '../lib/format.js'
 
 const FILTERS = ['q', 'stage', 'source', 'entity_type', 'assigned_to', 'state', 'sector', 'incorporated_from', 'incorporated_to', 'created_from', 'created_to', 'import_id']
@@ -226,9 +226,9 @@ function LeadPanel({ lead, onClose, onSaved }) {
         <Avatar name={main?.name} size={64} />
         <strong>{main?.name}</strong>
         <span className="muted">{lead.company}</span>
-        <span className="muted small">{[main?.phone, main?.email].filter(Boolean).join(' · ')}</span>
         <div className="tags center"><Tag value={lead.entity_type} /><Tag value={lead.source} />{lead.contacts.length > 1 && <Tag>{lead.contacts.length} contacts</Tag>}</div>
       </div>
+      <ContactLines contact={main} />
       <dl className="facts one">
         <div><dt>Stage</dt><dd><StageSelect lead={lead} onSaved={onSaved} /></dd></div>
         <div><dt>Assigned to</dt><dd>{lead.assignee_name || 'Nobody'}</dd></div>
