@@ -4,6 +4,8 @@ import { api, isMock } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { EscalateModal, EscalationItem, ResolveModal } from '../components/Escalations.jsx'
 import LeadDocuments from '../components/LeadDocuments.jsx'
+import LeadOutsourcing from '../components/LeadOutsourcing.jsx'
+import { outsourcedCount } from '../outsource/store.js'
 import Notes from '../components/Notes.jsx'
 import StageSelect from '../components/StageSelect.jsx'
 import TaskList from '../components/TaskList.jsx'
@@ -46,6 +48,7 @@ export default function LeadDetail() {
     lead.setData(next)
     bump()
   }
+  const outsourced = outsourcedCount(id) // kept in this browser for now
   const stage = PIPELINE.indexOf(l.stage)
   const openTasks = tasks.data?.data.filter((t) => !t.completed_at).length
   const accepted = quotes.data?.data.some((q) => q.status === 'accepted')
@@ -82,7 +85,7 @@ export default function LeadDetail() {
       <div className="panel-main">
         <header className="page-head">
           <div>
-            <h1>{l.company} {isMock && <SampleChip />}</h1>
+            <h1>{l.company} {isMock && <SampleChip />} {outsourced > 0 && <button className="osrc-mark" onClick={() => setTab('outsourcing')} title="Part of this work is outsourced">Outsourced</button>}</h1>
             <p className="crumbs"><Link to="/leads">Leads</Link> / #{l.reference} / {label(l.entity_type)} / {label(l.source)}</p>
           </div>
           <div className="head-actions">
@@ -129,6 +132,7 @@ export default function LeadDetail() {
             ['emails', 'Emails', emails.data?.total],
             ['escalations', 'Escalations', l.open_escalations],
             ['documents', 'Documents'],
+            ['outsourcing', 'Outsourcing', outsourced],
             ['details', 'Company details'],
           ]}
         />
@@ -214,6 +218,7 @@ export default function LeadDetail() {
         )}
 
         {tab === 'documents' && <LeadDocuments lead={l} />}
+        {tab === 'outsourcing' && <LeadOutsourcing lead={l} onChanged={bump} />}
 
         {tab === 'details' && (
           <>

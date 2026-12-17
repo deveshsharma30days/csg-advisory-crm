@@ -639,3 +639,20 @@ td.pick input, th.pick input { width: 16px; height: 16px; cursor: pointer; }
 .lead-mail { overflow-wrap: anywhere; }
 .lead-card p:has(+ .lead-mail) { margin-bottom: 2px; }
 td .lead-mail, td .lead-mail-phone { white-space: nowrap; overflow-wrap: normal; }
+
+/* ---- Outsourcing ---- */
+.osrc-mark { display: inline-flex; align-items: center; height: 20px; padding: 0 9px; border: 0; border-radius: 10px; background: #fff3d6; color: #92400e; font: inherit; font-size: 10.5px; font-weight: 700; vertical-align: middle; cursor: pointer; }
+.osrc { border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-top: 12px; }
+.osrc.off { opacity: 0.6; }
+.osrc-head { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; }
+.osrc-cost { text-align: right; display: flex; flex-direction: column; flex: none; }
+.osrc-cost strong { font-size: 17px; color: var(--ink); }
+.osrc-vendor { display: grid; grid-template-columns: minmax(220px, 1fr) 1.4fr; gap: 16px; margin: 12px 0; padding-top: 12px; border-top: 1px dashed var(--line); }
+.osrc-notes { white-space: pre-wrap; margin: 0 0 12px; color: var(--text); }
+.facts dd.pre { white-space: pre-wrap; }
+.count.plain { background: #a9b0bb; }
+@media (max-width: 760px) { .osrc-vendor { grid-template-columns: 1fr; } .osrc-head { flex-direction: column; } .osrc-cost { text-align: left; } }
+.osrc-tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 4px !important; }
+.osrc-tiles .tile strong { font-size: 18px; }
+.osrc-vendor { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.osrc-head { flex-wrap: wrap; }
