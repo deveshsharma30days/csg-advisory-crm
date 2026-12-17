@@ -1,70 +1,127 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { api } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
-import Logo from './Logo.jsx'
+import { QUOTE_STATUSES, STAGES, label } from '../lib/format.js'
+import { Avatar, StageDot } from './ui.jsx'
 
-const DashIcon = () => (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="3" y="3" width="7" height="9" rx="1.5" />
-    <rect x="14" y="3" width="7" height="5" rx="1.5" />
-    <rect x="14" y="12" width="7" height="9" rx="1.5" />
-    <rect x="3" y="16" width="7" height="5" rx="1.5" />
+const I = ({ d }) => (
+  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {d.split('|').map((p, i) => <path key={i} d={p} />)}
   </svg>
 )
+const ICONS = {
+  home: 'M4 4h6v8H4z|M14 4h6v5h-6z|M14 13h6v7h-6z|M4 16h6v4H4z',
+  leads: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2|M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M22 21v-2a4 4 0 0 0-3-3.87|M16 3.13a4 4 0 0 1 0 7.75',
+  quotes: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z|M14 2v6h6|M8 13h8|M8 17h5',
+  tasks: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z|m8.5 12 2.5 2.5 4.5-5',
+  import: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4|M17 8l-5-5-5 5|M12 3v12',
+  mail: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z|m3 7 9 6 9-6',
+  admin: 'M4 6h10|M18 6h2|M4 12h4|M12 12h8|M4 18h12|M16 4v4|M10 10v4|M18 16v4',
+  out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4|m16 17 5-5-5-5|M21 12H9',
+}
 
-const LeadsIcon = () => (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-  </svg>
-)
-
-const QuoteIcon = () => (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M22 2 11 13" />
-    <path d="M22 2 15 22l-4-9-9-4 20-7z" />
-  </svg>
-)
+const total = (path) => api('GET', path).then((r) => r.total).catch(() => null)
 
 export default function Layout() {
-  const { user, logout } = useAuth()
-  const initials = user.name.split(' ').map((p) => p[0]).join('').slice(0, 2)
+  const { user, isAdmin, logout } = useAuth()
+  const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+  const [counts, setCounts] = useState({})
+  const [q, setQ] = useState('')
+
+  // Counts for the sidebar. Refreshed when the page changes.
+  useEffect(() => {
+    let live = true
+    Promise.all([
+      ...STAGES.map((s) => total(`/leads?stage=${s}&limit=1`)),
+      total('/leads?assigned_to=me&stage=new&limit=1'),
+      total('/tasks?assigned_to=me&status=open&limit=1'),
+      total('/tasks?assigned_to=me&status=overdue&limit=1'),
+      total('/quotations?status=draft&limit=1'),
+      total('/quotations?status=ready&limit=1'),
+    ]).then((r) => {
+      if (!live) return
+      const c = {}
+      STAGES.forEach((s, i) => (c[s] = r[i]))
+      Object.assign(c, { myNew: r[6], myTasks: r[7], overdue: r[8], draft: r[9], ready: r[10] })
+      setCounts(c)
+    })
+    return () => (live = false)
+  }, [pathname])
+
+  const rail = [
+    ['/', 'home', 'My day'],
+    ['/leads', 'leads', 'Leads'],
+    ['/quotations', 'quotes', 'Quotations'],
+    ['/tasks', 'tasks', 'Tasks'],
+    ['/import', 'import', 'Import from Excel'],
+    ['/outlook', 'mail', 'My Outlook'],
+    ...(isAdmin ? [['/admin/users', 'admin', 'Admin']] : []),
+  ]
+  const here = pathname + search
+  const Item = ({ to, children, count, alert }) => (
+    <NavLink to={to} className={() => `side-item ${here === to ? 'on' : ''}`}>
+      {children}
+      {count > 0 && <span className={`badge ${alert ? 'alert' : ''}`}>{count}</span>}
+    </NavLink>
+  )
 
   return (
-    <div className="shell">
-      <aside className="sidebar">
-        <div className="sidebar-logo">
-          <Logo size={17} />
-          <span className="crm-tag">CRM</span>
+    <div className="app">
+      <nav className="rail" aria-label="Main">
+        <div className="rail-logo" title="CSG Advisory CRM">C</div>
+        {rail.map(([to, icon, text]) => (
+          <NavLink key={to} to={to} end={to === '/'} className="rail-link" title={text} aria-label={text}>
+            <I d={ICONS[icon]} />
+            {to === '/tasks' && counts.overdue > 0 && <span className="rail-badge">{counts.overdue}</span>}
+          </NavLink>
+        ))}
+        <div className="rail-end">
+          <Avatar name={user.name} size={30} />
+          <button className="rail-link" onClick={logout} title="Sign out" aria-label="Sign out"><I d={ICONS.out} /></button>
         </div>
-        <div className="nav-label">Workspace</div>
-        <nav className="nav">
-          <NavLink to="/" end className="nav-link">
-            <DashIcon /> Dashboard
-          </NavLink>
-          <NavLink to="/leads" className="nav-link">
-            <LeadsIcon /> Leads
-          </NavLink>
-          <NavLink to="/send-quote" className="nav-link">
-            <QuoteIcon /> Send quote
-          </NavLink>
-        </nav>
-        <div className="sidebar-user">
-          <div className="avatar">{initials}</div>
-          <div className="who">
-            <strong>{user.name}</strong>
-            <span>{user.email}</span>
-          </div>
-          <button className="icon-btn" onClick={logout} aria-label="Sign out" title="Sign out">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <path d="m16 17 5-5-5-5" />
-              <path d="M21 12H9" />
-            </svg>
-          </button>
+      </nav>
+
+      <aside className="side">
+        <form className="side-search" onSubmit={(e) => { e.preventDefault(); navigate(`/leads?view=table&q=${encodeURIComponent(q)}`) }}>
+          <input type="search" placeholder="Search leads…" aria-label="Search leads" value={q} onChange={(e) => setQ(e.target.value)} />
+        </form>
+
+        <div className="side-label">My work</div>
+        <Item to="/leads?view=table&assigned_to=me&stage=new" count={counts.myNew}><span className="shape star" />My new leads</Item>
+        <Item to="/tasks" count={counts.myTasks} alert={counts.overdue > 0}><span className="shape ring" />My open tasks</Item>
+        <Item to="/leads?view=table&assigned_to=none" ><span className="shape tri" />Not assigned</Item>
+
+        <div className="side-label">Leads by stage</div>
+        <Item to="/leads">All leads</Item>
+        {STAGES.map((s) => (
+          <Item key={s} to={`/leads?view=table&stage=${s}`} count={counts[s]}><StageDot stage={s} />{label(s)}</Item>
+        ))}
+
+        <div className="side-label">Quotations</div>
+        <Item to="/quotations?status=draft" count={counts.draft}><span className="shape sq" />Drafts</Item>
+        <Item to="/quotations?status=ready" count={counts.ready} alert><span className="shape sq o" />Waiting to be sent</Item>
+        {QUOTE_STATUSES.slice(2, 5).map((s) => (
+          <Item key={s} to={`/quotations?status=${s}`}><span className="shape sq g" />{label(s)}</Item>
+        ))}
+
+        {isAdmin && (
+          <>
+            <div className="side-label">Admin</div>
+            <Item to="/admin/users">Users</Item>
+            <Item to="/admin/defaults">Quotation defaults</Item>
+            <Item to="/admin/settings">Quotation settings</Item>
+          </>
+        )}
+
+        <div className="side-user">
+          <strong>{user.name}</strong>
+          <span>{user.email}</span>
+          <span className="muted">{label(user.role)}</span>
         </div>
       </aside>
+
       <main className="main">
         <Outlet />
       </main>

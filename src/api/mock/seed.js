@@ -1,164 +1,199 @@
-// SAMPLE DATA ONLY. Everything in this file is made up for local development.
-// No real CSG Advisory leads, customers, prices or staff are in here. The
-// people and companies below are invented; any match with a real one is chance.
+// SAMPLE DATA ONLY, used when VITE_API_MODE is not "http".
+// Everything here is invented for demos and development: the users, the
+// companies, the people, the CIN numbers, the prices and the bank details.
+// Any match with a real person or company is chance.
 
-// Local demo user, used only by the "Continue as demo executive" button that
-// appears when no Google client ID is configured. Not a real account.
-export const DEMO_USER = {
-  id: 'u1',
-  name: 'Demo Executive',
-  email: 'executive.demo@example.com',
-  role: 'Executive',
-}
-
-// Google accounts allowed to sign in while on the mock API. Put the executives'
-// Google email addresses here in lower case. An empty list lets ANY Google
-// account in, which is only acceptable for local testing.
-export const ALLOWED_EMAILS = []
-
-// Assumed statuses, to be confirmed with CSG Advisory.
-export const LEAD_STATUSES = ['New', 'Contacted', 'Qualified', 'Quote Sent', 'Won', 'Lost']
-
-// Assumed services and placeholder prices (USD), to be replaced with the real price list.
-export const SERVICES = [
-  { id: 's1', name: 'Company Registration', price: 1500 },
-  { id: 's2', name: 'Bank Account Opening', price: 800 },
-  { id: 's3', name: 'Company Secretarial (1 year)', price: 600 },
-  { id: 's4', name: 'UAE Free Zone Setup', price: 3200 },
-  { id: 's5', name: 'UAE Immigration / Visa', price: 1100 },
-  { id: 's6', name: 'IT Consultancy', price: 900 },
+// Demo sign-ins for the in-browser mock. They open nothing real.
+export const DEMO_USERS = [
+  { email: 'admin.demo@example.com', password: 'demo-admin-password', name: 'Demo Admin', role: 'admin', designation: 'Director', phone: '+91 00000 00001' },
+  { email: 'agent.demo@example.com', password: 'demo-agent-password', name: 'Demo Agent', role: 'agent', designation: 'Compliance Manager', phone: '+91 00000 00002' },
 ]
 
-export const COUNTRIES = [
-  'Australia', 'British Virgin Islands', 'Dubai', 'Germany', 'Hong Kong', 'India', 'Indonesia',
-  'Malaysia', 'Singapore', 'Spain', 'Sri Lanka', 'Thailand', 'United Kingdom', 'Vietnam',
+const uid = () => crypto.randomUUID()
+const day = 86400000
+
+const section = (heading = '', points = [], text = '') => ({ heading, text, points })
+
+function defaultContent(type) {
+  const llp = type === 'llp'
+  const price = { private_limited: 2325000, opc: 1850000, llp: 1450000 }[type]
+  return {
+    recipient_company: '',
+    recipient_name: '',
+    recipient_email: '',
+    issued_on: null,
+    valid_until: null,
+    period: '',
+    title: 'Compliance Framework for {period}',
+    introduction:
+      'We extend our best wishes on the incorporation of **{company}**. Below is the compliance framework we propose for {period}.',
+    info_box: llp
+      ? section('Good to know', [], 'An LLP must file Form 8 and Form 11 every year, even with no business activity.')
+      : section(),
+    next_steps: section('Immediate Next Steps', [
+      llp ? 'Filing of the **LLP agreement** within 30 days.' : 'Appointment of the first **statutory auditor** within 30 days.',
+      'Opening of the **bank account** and deposit of the capital.',
+      'Registration for **GST**, if applicable.',
+    ]),
+    scope: {
+      heading: 'Annual Mandatory Compliances – {period}',
+      sections: [
+        { heading: 'GST Filings (next 12 months)', points: ['GST advisory & facilitation', 'Monthly / quarterly returns'] },
+        { heading: llp ? 'LLP Filings' : 'MCA Filings', points: llp ? ['Form 11', 'Form 8', 'DIR-3 KYC'] : ['AOC-4', 'MGT-7', 'DIR-3 KYC', 'ADT-1'] },
+        { heading: 'Income Tax', points: ['Income tax return', 'TDS returns, where applicable'] },
+      ],
+    },
+    add_ons: section('Add-On Services', ['**Startup India (DPIIT) Recognition**', '**Trademark registration**', '**MSME (Udyam) registration**'], 'Additional Services'),
+    highlights: section('Key Highlights', ['Structured Compliance Calendar access.', 'A dedicated compliance manager.']),
+    facts: [
+      { label: 'Compliance Period', value: '{period}' },
+      { label: 'Turnover Assumption', value: 'Up to ₹20 lakh' },
+      { label: 'B2B Transactions', value: 'Up to 200/yr' },
+    ],
+    fees_heading: 'Professional Fee Structure',
+    package_label: 'Annual Mandatory Compliance Package',
+    show_breakup: false,
+    currency: 'INR',
+    items: [{ description: 'Annual Mandatory Compliance Package', quantity: 1, unit_price: price }],
+    discount: 0,
+    tax_mode: 'gst',
+    tax_bps: 1800,
+    important_note: section('Important Note:', ['Government fees are excluded from the above quote.']),
+    why_us: {
+      heading: 'Why CSG Advisory?',
+      text: 'One team for incorporation, compliance and tax, with a named manager for your company.',
+      tags_heading: 'We handle',
+      tags: ['Incorporation', 'MCA filings', 'GST', 'Income tax'],
+    },
+    resource: {
+      heading: 'India Compliance Calendar',
+      text: 'You can view the full compliance calendar on our website.',
+      link_text: 'View Compliance Calendar →',
+      link_url: 'https://csgadvisory.com/',
+    },
+    closing: 'We look forward to partnering with you on your compliance journey.',
+  }
+}
+
+const companies = [
+  // company, entity_type, state, city, sector, contacts, stage, source, days ago
+  ['Meridian Spice Trading Private Limited', 'private_limited', 'Kerala', 'Kochi', 'Food & Beverages', ['Arjun Mehta', 'Kavya Mehta'], 'new', 'excel', 0],
+  ['Harbourline Technologies Private Limited', 'private_limited', 'Karnataka', 'Bengaluru', 'Information Technology', ['Kelvin Dsouza'], 'new', 'excel', 0],
+  ['Coastline Exports LLP', 'llp', 'Gujarat', 'Surat', 'Textiles', ['Priya Nair', 'Ravi Nair'], 'new', 'excel', 1],
+  ['Northfield Labs (OPC) Private Limited', 'opc', 'Maharashtra', 'Pune', 'Healthcare', ['Oliver Fernandes'], 'new', 'whatsapp', 1],
+  ['Crescent Peak Holdings Private Limited', 'private_limited', 'Delhi', 'New Delhi', 'Financial Services', ['Khalid Ansari'], 'new', 'referral', 2],
+  ['Lotus Wellness Studio LLP', 'llp', 'Tamil Nadu', 'Chennai', 'Wellness', ['Meena Raman'], 'new', 'phone', 2],
+  ['Falcon Route Logistics Private Limited', 'private_limited', 'Haryana', 'Gurugram', 'Logistics', ['Omar Siddiqui', 'Tara Siddiqui'], 'contacted', 'excel', 3],
+  ['Brightwave Media Private Limited', 'private_limited', 'Maharashtra', 'Mumbai', 'Media', ['Farid Khan'], 'contacted', 'referral', 4],
+  ['Saffron Thread Apparel LLP', 'llp', 'Rajasthan', 'Jaipur', 'Textiles', ['Lata Purohit'], 'contacted', 'excel', 5],
+  ['Kernel Works Software Private Limited', 'private_limited', 'Telangana', 'Hyderabad', 'Information Technology', ['Jonas Reddy'], 'contacted', 'email', 6],
+  ['Bright Path Tutors (OPC) Private Limited', 'opc', 'Uttar Pradesh', 'Noida', 'Education', ['Hannah Clarke'], 'contacted', 'event', 7],
+  ['Pearl Avenue Retail Private Limited', 'private_limited', 'Delhi', 'New Delhi', 'Retail', ['Sara Malhotra'], 'qualified', 'phone', 8],
+  ['Bluewater Ventures LLP', 'llp', 'Goa', 'Panaji', 'Hospitality', ['Daniel Pinto', 'Anita Pinto'], 'qualified', 'referral', 9],
+  ['Evercare Pharma Private Limited', 'private_limited', 'Gujarat', 'Ahmedabad', 'Pharmaceuticals', ['Rachel Shah'], 'qualified', 'excel', 11],
+  ['Pivot Robotics Private Limited', 'private_limited', 'Karnataka', 'Bengaluru', 'Manufacturing', ['Marcus Rao', 'Isha Rao'], 'qualified', 'whatsapp', 12],
+  ['Golden Lotus Travel Private Limited', 'private_limited', 'Kerala', 'Thiruvananthapuram', 'Travel', ['Anand Pillai'], 'quoted', 'excel', 13],
+  ['Summit Bridge Consulting LLP', 'llp', 'Maharashtra', 'Mumbai', 'Consulting', ['Hassan Qureshi'], 'quoted', 'email', 15],
+  ['Southern Cross Energy Private Limited', 'private_limited', 'Tamil Nadu', 'Coimbatore', 'Energy', ['Emily Thomas'], 'quoted', 'phone', 16],
+  ['Mar Azul Design Studio (OPC) Private Limited', 'opc', 'Goa', 'Margao', 'Design', ['Lucia Gomes'], 'won', 'excel', 18],
+  ['Keystone Capital Advisors Private Limited', 'private_limited', 'Delhi', 'New Delhi', 'Financial Services', ['Vikram Iyer'], 'won', 'referral', 21],
+  ['Nusantara Agro Exports Private Limited', 'private_limited', 'West Bengal', 'Kolkata', 'Agriculture', ['Bimal Sen'], 'won', 'whatsapp', 24],
+  ['Cinnamon Leaf Designs LLP', 'llp', 'Karnataka', 'Mysuru', 'Design', ['Nimal Shetty'], 'lost', 'excel', 25],
+  ['Torque Auto Components Private Limited', 'private_limited', 'Punjab', 'Ludhiana', 'Manufacturing', ['Rohit Bansal'], 'lost', 'email', 27],
+  ['Desert Bloom Foods Private Limited', 'private_limited', 'Rajasthan', 'Jodhpur', 'Food & Beverages', ['Layla Hussain'], 'contacted', 'excel', 2],
 ]
 
-// Assumed document checklist per service, to be confirmed with CSG Advisory.
-export const DOC_CHECKLISTS = {
-  s1: ['Passport copy of each director', 'Proof of residential address', 'Proposed company names', 'Business activity description', 'Shareholding structure'],
-  s2: ['Passport copy of signatories', 'Certificate of incorporation', 'Business plan', 'Bank statements (last 6 months)', 'Proof of business address'],
-  s3: ['Certificate of incorporation', 'Register of directors', 'Last annual return'],
-  s4: ['Passport copy', 'Passport-size photo', 'Proposed trade names', 'Business activity list', 'NOC from current sponsor'],
-  s5: ['Passport copy', 'Passport-size photo', 'Entry stamp or current visa page', 'Trade licence copy', 'Medical fitness result'],
-  s6: ['Requirements brief', 'Current system overview', 'Signed NDA'],
-}
-const DEFAULT_CHECKLIST = ['Passport copy', 'Proof of address']
+const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '')
 
-export const OWNERS = ['Demo Executive', 'Sample Executive A', 'Sample Executive B']
-
-const rows = [
-  // name, company, country, service, source, status, daysAgo, what they asked for
-  ['Arjun Mehta', 'Meridian Spice Trading Pte Ltd', 'Singapore', 's1', 'Website form', 'New', 0, 'Wants to set up a Singapore company to import spices from India. Two directors, one of them resident.'],
-  ['Layla Haddad', 'Desert Bloom Foods LLC', 'Dubai', 's4', 'WhatsApp', 'New', 1, 'Asking for the cost of a free zone licence for packaged food trading, with two visas.'],
-  ['Kelvin Chau', 'Harbourline Technologies Ltd', 'Hong Kong', 's1', 'Website form', 'New', 1, 'Software start-up, single founder. Needs a Hong Kong company and a registered address.'],
-  ['Priya Nair', 'Coastline Exports Pvt Ltd', 'India', 's2', 'Book a call', 'New', 2, 'Existing exporter, needs a multi-currency business account. Booked a call for this week.'],
-  ['Oliver Bennett', 'Northfield Labs Ltd', 'United Kingdom', 's1', 'Email', 'New', 3, 'Wants a UK limited company for a testing laboratory. Asked about timelines.'],
-  ['Omar Farouk', 'Falcon Route Logistics FZE', 'Dubai', 's5', 'WhatsApp', 'Contacted', 3, 'Needs investor visa plus three employee visas for a logistics firm.'],
-  ['Mei Ling Tan', 'Lotus Wellness Studio Pte Ltd', 'Singapore', 's3', 'Website form', 'Contacted', 4, 'Current secretary is leaving. Wants us to take over annual filings.'],
-  ['Farid Rahman', 'Brightwave Media Sdn Bhd', 'Malaysia', 's1', 'Referral', 'Contacted', 5, 'Referred by an existing client. Setting up a digital media agency.'],
-  ['Linh Pham', 'Saigon Thread Apparel Co', 'Vietnam', 's1', 'Website form', 'Contacted', 6, 'Garment maker wants a foreign-owned company in Vietnam. Unsure about capital rules.'],
-  ['Jonas Keller', 'Kernwerk Software GmbH', 'Germany', 's6', 'Email', 'Contacted', 8, 'Wants help choosing accounting and payroll software for a 12-person team.'],
-  ['Sara Al Mansoori', 'Pearl Avenue Retail LLC', 'Dubai', 's4', 'Book a call', 'Qualified', 8, 'Opening a fashion retail outlet. Budget agreed on the call, needs licence and office space.'],
-  ['Daniel Okafor', 'Bluewater Ventures Ltd', 'British Virgin Islands', 's1', 'Referral', 'Qualified', 9, 'Holding company for two operating businesses. Shareholders are in three countries.'],
-  ['Rachel Lim', 'Evercare Pharma Pte Ltd', 'Singapore', 's2', 'Website form', 'Qualified', 11, 'Company already registered. Needs a corporate account that supports USD and EUR.'],
-  ['Marcus Wong', 'Pivot Robotics Ltd', 'Hong Kong', 's1', 'WhatsApp', 'Qualified', 12, 'Hardware start-up with two founders and an investor. Wants to incorporate this month.'],
-  ['Anan Srisai', 'Golden Lotus Travel Co Ltd', 'Thailand', 's1', 'Website form', 'Quote Sent', 13, 'Tour operator, needs a Thai company with a foreign shareholder.'],
-  ['Hassan Qureshi', 'Summit Bridge Consulting FZ-LLC', 'Dubai', 's5', 'Email', 'Quote Sent', 15, 'Partner visa and two employee visas for a consulting firm.'],
-  ['Emily Carter', 'Southern Cross Energy Pty Ltd', 'Australia', 's1', 'Book a call', 'Quote Sent', 16, 'Solar installer expanding from New Zealand. Needs an Australian company and a local director.'],
-  ['Lucia Navarro', 'Estudio Mar Azul SL', 'Spain', 's3', 'Website form', 'Won', 18, 'Design studio needs yearly secretarial and filing support.'],
-  ['Vikram Iyer', 'Keystone Capital Partners Pte Ltd', 'Singapore', 's1', 'Referral', 'Won', 21, 'Investment advisory firm. Incorporation with nominee director.'],
-  ['Budi Santoso', 'Nusantara Agro Exports PT', 'Indonesia', 's1', 'WhatsApp', 'Won', 24, 'Coffee and cocoa exporter setting up a foreign-investment company.'],
-  ['Nimal Perera', 'Cinnamon Leaf Designs (Pvt) Ltd', 'Sri Lanka', 's2', 'Website form', 'Lost', 25, 'Wanted a business account. Went with their existing bank.'],
-  ['Rohit Bansal', 'Torque Auto Components Pvt Ltd', 'India', 's6', 'Email', 'Lost', 27, 'Asked about ERP selection. Budget was not approved.'],
-  ['Hannah Clarke', 'Bright Path Tutors Ltd', 'United Kingdom', 's1', 'Website form', 'Contacted', 2, 'Online tutoring business. Needs a UK company and VAT advice.'],
-  ['Khalid Al Suwaidi', 'Crescent Peak Holdings Ltd', 'Dubai', 's4', 'Referral', 'New', 0, 'Family holding company. Wants a free zone entity to hold property and shares.'],
-]
-
-const STEPS = ['New', 'Contacted', 'Qualified', 'Quote Sent', 'Won']
-// How many checklist documents have come in at each stage (sample only).
-const DOCS_IN = { New: 0, Contacted: 1, Qualified: 3, 'Quote Sent': 4, Won: 99, Lost: 1 }
-const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-
-export function newChecklist(serviceId) {
-  return (DOC_CHECKLISTS[serviceId] || DEFAULT_CHECKLIST).map((name, i) => ({
-    id: `d${i + 1}`,
-    name,
-    status: 'Pending',
-    fileName: '',
-    receivedAt: '',
-  }))
-}
-
-// Builds the sample leads with documents, activity history and quotes that
-// match each lead's status, so the lead page has something realistic to show.
 export function buildSeed() {
   const now = Date.now()
-  const day = 86400000
-  const quotes = []
-  const leads = rows.map(([name, company, country, serviceId, source, status, daysAgo, message], i) => {
-    const n = String(i + 1).padStart(2, '0')
-    const id = `L-${1000 + i + 1}`
+  const iso = (ms) => new Date(ms).toISOString()
+  const users = DEMO_USERS.map((u, i) => ({
+    id: uid(), email: u.email, name: u.name, designation: u.designation, phone: u.phone, role: u.role,
+    active: true, must_change_password: false, created_at: iso(now - (60 - i) * day), password: u.password,
+  }))
+  const [admin, agent] = users
+  const importId = uid()
+  const db = {
+    users, sessions: {}, leads: [], notes: [], tasks: [], timeline: [], quotations: [], emails: [],
+    imports: [{
+      id: importId, filename: 'sample-leads.xlsx', total_rows: 16, leads_created: 12, leads_skipped: 0, contacts_created: 16,
+      problems: [], created_by: admin.id, created_at: iso(now - 27 * day),
+    }],
+    types: ['private_limited', 'opc', 'llp'].map((code) => ({
+      code, name: { private_limited: 'Private Limited', opc: 'One Person Company', llp: 'LLP' }[code],
+      content: defaultContent(code), updated_at: iso(now - 30 * day),
+    })),
+    settings: {
+      company_name: 'Sample Company Private Limited', cin: 'U00000XX0000XXX000000',
+      address: '1 Sample Street,\nSample City 000000', website: 'www.example.com',
+      signature_company: 'Sample Consultancies', email: 'info@example.com', phone: '+91 00000 00000',
+      payment_note: 'Kindly initiate the payment to the account below.',
+      bank_details: '**Beneficiary Name:** Sample Company\n**Account Number:** 0000000000\n**IFSC:** XXXX0000000',
+      payment_follow_up: 'Once the payment is completed, please share the confirmation with us.',
+      updated_at: iso(now - 30 * day),
+    },
+    nextRef: 1, nextQuote: 1001,
+  }
+  const log = (lead_id, at, actor, kind, data) =>
+    db.timeline.push({ id: uid(), lead_id, kind, actor_id: actor.id, data, created_at: iso(at) })
+
+  companies.forEach(([company, entity_type, state, city, sector, people, stage, source, daysAgo], i) => {
     const created = now - daysAgo * day - i * 3600000
-    const service = SERVICES.find((s) => s.id === serviceId)
-    const owner = OWNERS[i % OWNERS.length]
-    const reached = status === 'Lost' ? 1 : STEPS.indexOf(status)
-    // Spread the later steps between the day the lead came in and today.
-    const at = (step) => new Date(created + ((now - created) * step) / (reached + 1.5)).toISOString()
-
-    const docs = newChecklist(serviceId).map((d, k) => {
-      if (k >= DOCS_IN[status]) return d
-      return {
-        ...d,
-        status: status === 'Won' || k < DOCS_IN[status] - 1 ? 'Verified' : 'Received',
-        fileName: `${slug(d.name)}.pdf`,
-        receivedAt: at(1 + k * 0.3),
-        sample: true,
-      }
-    })
-
-    const activity = [{ at: new Date(created).toISOString(), by: 'System', text: `Lead received from ${source}.` }]
-    if (reached >= 1) {
-      activity.push({ at: at(1), by: owner, text: 'Called the client and confirmed the requirement. Sent the document checklist.' })
+    const owner = i % 3 === 0 ? admin : agent
+    const assigned = stage === 'new' && i % 2 === 0 ? null : owner
+    const lead = {
+      id: uid(), reference: db.nextRef++, company, entity_type,
+      entity_id: `${entity_type === 'llp' ? 'AAA-' : 'U00000XX2026PTC'}${String(1000 + i)}`,
+      incorporated_on: iso(created - 20 * day).slice(0, 10), email: '', state, district: '', city,
+      registered_address: '', roc: '', nic_code: '', industry: '', sector,
+      paid_up_capital: (1 + (i % 5)) * 10000000, authorized_capital: null, profile_url: '',
+      contacts: people.map((name, k) => ({ id: uid(), name, email: `${slug(name)}@example.com`, phone: `+91 00000 0${String(1000 + i * 2 + k)}` })),
+      source, import_id: source === 'excel' ? importId : null, stage, lost_reason: stage === 'lost' ? 'Chose another firm' : '',
+      assigned_to: assigned ? assigned.id : null, created_at: iso(created), updated_at: iso(created),
     }
-    if (reached >= 2 && status !== 'Lost') {
-      activity.push({ at: at(2), by: owner, text: 'Requirement and budget confirmed. Marked as qualified.' })
+    db.leads.push(lead)
+    const span = now - created
+    const at = (f) => created + span * f
+    log(lead.id, created, admin, 'lead_created', { source, ...(lead.import_id ? { import_id: importId } : {}) })
+    if (assigned) log(lead.id, at(0.1), admin, 'lead_assigned', { from: null, to: assigned.name })
+    if (stage === 'new') return
+    const note = { id: uid(), lead_id: lead.id, author_id: owner.id, body: 'Called the director. Explained the yearly compliances and asked for a convenient time to send the quotation.', created_at: iso(at(0.25)) }
+    db.notes.push(note)
+    log(lead.id, at(0.25), owner, 'note_added', { note_id: note.id, body: note.body })
+    log(lead.id, at(0.26), owner, 'stage_changed', { from: 'new', to: 'contacted' })
+    if (stage === 'contacted' || stage === 'qualified') {
+      const task = { id: uid(), lead_id: lead.id, title: stage === 'contacted' ? 'Call back' : 'Send quotation', due_at: iso(now + ((i % 5) - 1) * day), assigned_to: owner.id, completed_at: null, created_at: iso(at(0.3)) }
+      db.tasks.push(task)
+      log(lead.id, at(0.3), owner, 'task_created', { task_id: task.id, title: task.title, due_at: task.due_at, assignee: owner.name })
     }
-    if (reached >= 3) {
-      const quote = {
-        id: `Q-${2000 + quotes.length + 1}`,
-        leadId: id,
-        leadName: name,
-        items: [{ description: service.name, qty: 1, price: service.price }],
-        currency: 'USD',
-        total: service.price,
-        validUntil: new Date(created + 30 * day).toISOString().slice(0, 10),
-        notes: '',
-        createdBy: owner,
-        createdAt: at(3),
-      }
-      quotes.push(quote)
-      activity.push({ at: at(3), by: owner, text: `Quote ${quote.id} sent for USD ${service.price.toLocaleString('en-US')}.` })
+    if (stage === 'contacted') return
+    if (stage === 'lost') {
+      log(lead.id, at(0.6), owner, 'stage_changed', { from: 'contacted', to: 'lost', lost_reason: lead.lost_reason })
+      return
     }
-    if (status === 'Won') activity.push({ at: at(4), by: owner, text: 'Client accepted the quote and paid the advance. Marked as won.' })
-    if (status === 'Lost') activity.push({ at: at(2), by: owner, text: 'Client decided not to go ahead. Marked as lost.' })
-
-    return {
-      id,
-      name,
-      company,
-      email: `${slug(name).replace(/-/g, '.')}@example.com`,
-      phone: `+00 000 0000 0${n}`,
-      country,
-      serviceId,
-      source,
-      status,
-      owner,
-      message,
-      createdAt: new Date(created).toISOString(),
-      docs,
-      activity: activity.reverse(),
+    log(lead.id, at(0.45), owner, 'stage_changed', { from: 'contacted', to: 'qualified' })
+    if (stage === 'qualified') return
+    const type = entity_type
+    const content = {
+      ...defaultContent(type), recipient_company: company, recipient_name: people[0], recipient_email: lead.contacts[0].email,
+      issued_on: iso(at(0.6)).slice(0, 10), valid_until: iso(at(0.6) + 15 * day).slice(0, 10), period: 'FY 2026-27',
+    }
+    const q = {
+      id: uid(), lead_id: lead.id, type, number: `Q-${db.nextQuote++}`, revision: 1,
+      status: stage === 'won' ? 'accepted' : 'sent', rejection_reason: '', created_by: owner.id,
+      created_at: iso(at(0.6)), updated_at: iso(at(0.65)), sent_at: iso(at(0.65)), decided_at: stage === 'won' ? iso(at(0.85)) : null, content,
+    }
+    db.quotations.push(q)
+    db.emails.push({ id: uid(), lead_id: lead.id, quotation_id: q.id, created_by: owner.id, method: 'file', status: 'sent', to: [content.recipient_email], cc: [], subject: `Compliance Framework for FY 2026-27 – ${company} (${q.number})`, outlook_url: '', created_at: iso(at(0.62)), sent_at: iso(at(0.65)) })
+    const qd = { quotation_id: q.id, number: q.number, revision: 1, currency: 'INR', total: Math.round(content.items[0].unit_price * 1.18) }
+    log(lead.id, at(0.6), owner, 'quotation_created', qd)
+    log(lead.id, at(0.65), owner, 'quotation_sent', { ...qd, to: [content.recipient_email] })
+    log(lead.id, at(0.65), owner, 'stage_changed', { from: 'qualified', to: 'quoted' })
+    if (stage === 'won') {
+      log(lead.id, at(0.85), owner, 'quotation_accepted', qd)
+      log(lead.id, at(0.86), owner, 'stage_changed', { from: 'quoted', to: 'won' })
     }
   })
-  return { leads, quotes }
+  return db
 }

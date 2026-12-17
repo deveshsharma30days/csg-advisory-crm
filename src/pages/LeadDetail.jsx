@@ -1,277 +1,275 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { api } from '../api/index.js'
-import StatusBadge from '../components/StatusBadge.jsx'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { api, isMock } from '../api/client.js'
+import { useAuth } from '../auth/AuthContext.jsx'
+import Notes from '../components/Notes.jsx'
+import StageSelect from '../components/StageSelect.jsx'
+import TaskList from '../components/TaskList.jsx'
+import { Avatar, Empty, ErrorBox, Field, Modal, SampleChip, StageDot, Tabs, Tag, useLoad } from '../components/ui.jsx'
+import { STAGES, fmtDate, fmtDateTime, label, money, quoteName, timelineText } from '../lib/format.js'
 
-const fmtDate = (iso) =>
-  iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
-const fmtDateTime = (iso) =>
-  new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-const money = (n, currency) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(n)
-
-const PIPELINE = ['New', 'Contacted', 'Qualified', 'Quote Sent', 'Won']
-const DOC_TONE = { Pending: 'pending', Received: 'received', Verified: 'verified' }
-
-// Files picked in this browser tab, so "View" can open them. They are held in
-// memory only and are gone on reload; nothing is uploaded.
-const localFiles = new Map()
+const PIPELINE = STAGES.slice(0, 5)
 
 export default function LeadDetail() {
   const { id } = useParams()
-  const [lead, setLead] = useState(null)
-  const [meta, setMeta] = useState({ services: [], statuses: [] })
-  const [note, setNote] = useState('')
-  const [error, setError] = useState('')
-  const fileInput = useRef(null)
-  const pickFor = useRef(null)
+  const navigate = useNavigate()
+  const { isAdmin } = useAuth()
+  const [tab, setTab] = useState('timeline')
+  const [tick, setTick] = useState(0)
+  const [error, setError] = useState(null)
+  const [modal, setModal] = useState('')
+  const bump = () => setTick((t) => t + 1)
 
-  useEffect(() => {
-    setLead(null)
-    setError('')
-    Promise.all([api.getLead(id), api.getMeta()])
-      .then(([l, m]) => {
-        setLead(l)
-        setMeta(m)
-      })
-      .catch((e) => setError(e.message))
-  }, [id])
+  const lead = useLoad(() => api('GET', `/leads/${id}`), [id])
+  const users = useLoad(() => api('GET', '/users'), [])
+  const timeline = useLoad(() => api('GET', `/leads/${id}/timeline?limit=50`), [id, tick])
+  const tasks = useLoad(() => api('GET', `/tasks?lead_id=${id}&limit=50`), [id, tick])
+  const quotes = useLoad(() => api('GET', `/quotations?lead_id=${id}&limit=50`), [id, tick])
+  const emails = useLoad(() => api('GET', `/leads/${id}/emails?limit=50`), [id, tick])
 
-  const run = (promise) => promise.then(setLead).catch((e) => setError(e.message))
-
-  if (error && !lead)
-    return (
-      <>
-        <Link to="/leads" className="back">← All leads</Link>
-        <div className="error">{error}</div>
-      </>
-    )
-  if (!lead) return <p className="muted">Loading…</p>
-
-  const service = meta.services.find((s) => s.id === lead.serviceId)
-  const docs = lead.docs || []
-  const docsIn = docs.filter((d) => d.status !== 'Pending').length
-  const stage = PIPELINE.indexOf(lead.status)
-
-  const attach = (docId) => {
-    pickFor.current = docId
-    fileInput.current.click()
+  if (lead.error && !lead.data) return <><Link to="/leads" className="back">← Leads</Link><ErrorBox error={lead.error} /></>
+  if (!lead.data) return <p className="muted">Loading…</p>
+  const l = lead.data
+  const main = l.contacts[0]
+  const saved = (next, err) => {
+    if (err) return setError(err)
+    setError(null)
+    lead.setData(next)
+    bump()
   }
-  const onFile = (e) => {
-    const file = e.target.files[0]
-    e.target.value = ''
-    if (!file) return
-    localFiles.set(`${lead.id}/${pickFor.current}`, URL.createObjectURL(file))
-    run(api.setLeadDocument(lead.id, pickFor.current, { status: 'Received', fileName: file.name }))
+  const stage = PIPELINE.indexOf(l.stage)
+  const openTasks = tasks.data?.data.filter((t) => !t.completed_at).length
+  const accepted = quotes.data?.data.some((q) => q.status === 'accepted')
+
+  const startQuote = async (type) => {
+    setError(null)
+    try {
+      const q = await api('POST', `/leads/${id}/quotations`, type ? { type } : {})
+      navigate(`/quotations/${q.id}`)
+    } catch (err) {
+      setModal('')
+      setError(err.fields ? { message: Object.entries(err.fields).map(([k, v]) => `${label(k)} ${v}`).join('. ') } : err)
+    }
   }
-  const addNote = (e) => {
-    e.preventDefault()
-    if (!note.trim()) return
-    run(api.addLeadNote(lead.id, note)).then(() => setNote(''))
-  }
+  const assign = (user_id) => api('PUT', `/leads/${id}/assignee`, { user_id: user_id || null }).then(saved).catch(setError)
 
   return (
-    <>
-      <Link to="/leads" className="back">← All leads</Link>
-      <header className="page-head">
-        <div>
-          <h1>
-            {lead.name}
-            {api.isMock && <span className="sample-chip">Sample data</span>}
-          </h1>
-          <p className="muted">
-            {lead.company} · {lead.id}
-          </p>
-        </div>
-        <div className="filters">
-          <select
-            className="input"
-            aria-label="Lead status"
-            value={lead.status}
-            onChange={(e) => run(api.updateLeadStatus(lead.id, e.target.value))}
-          >
-            {meta.statuses.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-          <Link to={`/send-quote?lead=${lead.id}`} className="btn btn-primary">
-            New quote
-          </Link>
-        </div>
-      </header>
-      {error && <div className="error">{error}</div>}
-
-      <section className="card pipeline" aria-label={`Status: ${lead.status}`}>
-        {lead.status === 'Lost' ? (
-          <div className="pipeline-lost">
-            <StatusBadge status="Lost" /> <span className="muted">This lead was closed as lost.</span>
+    <div className="with-panel open">
+      <div className="panel-main">
+        <header className="page-head">
+          <div>
+            <h1>{l.company} {isMock && <SampleChip />}</h1>
+            <p className="crumbs"><Link to="/leads">Leads</Link> / #{l.reference} / {label(l.entity_type)} / {label(l.source)}</p>
           </div>
+          <div className="head-actions">
+            <StageSelect lead={l} onSaved={saved} />
+            <Link to={`/leads/${id}/edit`} className="btn">Edit</Link>
+            <button className="btn" onClick={() => setModal('task')}>Add task</button>
+            <button className="btn btn-primary" onClick={() => (l.entity_type === 'other' ? setModal('type') : startQuote())}>New quotation</button>
+          </div>
+        </header>
+        <ErrorBox error={error} />
+
+        {l.stage === 'lost' ? (
+          <p className="notice"><StageDot stage="lost" /> Lost: {l.lost_reason}</p>
         ) : (
-          PIPELINE.map((s, i) => (
-            <div key={s} className={`stage ${i < stage ? 'done' : ''} ${i === stage ? 'current' : ''}`}>
-              <span className="stage-mark">{i < stage ? '✓' : i + 1}</span>
-              <span>{s}</span>
-            </div>
-          ))
+          <div className="pipeline" aria-label={`Stage: ${label(l.stage)}`}>
+            {PIPELINE.map((s, i) => (
+              <div key={s} className={`step ${i < stage ? 'done' : ''} ${i === stage ? 'current' : ''}`}>
+                <span className="step-mark">{i < stage ? '✓' : i + 1}</span>{label(s)}
+              </div>
+            ))}
+          </div>
         )}
-      </section>
+        {accepted && l.stage !== 'won' && (
+          <p className="notice ok">
+            The client accepted a quotation.
+            <button className="btn btn-sm" onClick={() => api('PUT', `/leads/${id}/stage`, { stage: 'won' }).then(saved).catch(setError)}>Move lead to Won</button>
+          </p>
+        )}
 
-      <div className="lead-grid">
-        <div>
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            ['timeline', 'Timeline'],
+            ['tasks', 'Tasks', openTasks],
+            ['quotations', 'Quotations', quotes.data?.total],
+            ['emails', 'Emails', emails.data?.total],
+            ['details', 'Company details'],
+          ]}
+        />
+
+        {tab === 'timeline' && (
           <section className="card">
-            <h2>Requirement</h2>
-            <dl className="facts">
-              <div><dt>Service</dt><dd>{service?.name || '—'}</dd></div>
-              <div><dt>Country</dt><dd>{lead.country || '—'}</dd></div>
-              <div><dt>Source</dt><dd>{lead.source}</dd></div>
-              <div><dt>Received</dt><dd>{fmtDate(lead.createdAt)}</dd></div>
-            </dl>
-            {lead.message && <p className="message">{lead.message}</p>}
+            <ErrorBox error={timeline.error} />
+            <ol className="timeline">
+              {timeline.data?.data.map((t) => (
+                <li key={t.id}>
+                  <p>{timelineText(t)}</p>
+                  <span className="muted small">{t.actor_name} · {fmtDateTime(t.created_at)}</span>
+                </li>
+              ))}
+            </ol>
+            {timeline.data && timeline.data.total > timeline.data.data.length && <p className="muted small">Showing the latest 50 of {timeline.data.total}.</p>}
           </section>
+        )}
 
-          <section className="card flush">
-            <div className="card-head">
-              <h2>Documents</h2>
-              <span className="muted small">
-                {docsIn} of {docs.length} received
-              </span>
-            </div>
-            <div className="progress" aria-hidden="true">
-              <span style={{ width: `${docs.length ? (docsIn / docs.length) * 100 : 0}%` }} />
-            </div>
-            <input ref={fileInput} type="file" hidden onChange={onFile} />
-            <ul className="docs">
-              {docs.map((d) => {
-                const url = localFiles.get(`${lead.id}/${d.id}`)
-                return (
-                  <li key={d.id}>
-                    <div className="doc-main">
-                      <strong>{d.name}</strong>
-                      <span className="muted small">
-                        {d.status === 'Pending' ? (
-                          'Not received yet'
-                        ) : (
-                          <>
-                            {url ? (
-                              <a href={url} target="_blank" rel="noreferrer">{d.fileName}</a>
-                            ) : (
-                              d.fileName || 'Marked received'
-                            )}
-                            {' · '}
-                            {fmtDate(d.receivedAt)}
-                            {d.sample && ' · sample entry'}
-                          </>
-                        )}
-                      </span>
-                    </div>
-                    <span className={`doc-status ${DOC_TONE[d.status]}`}>{d.status}</span>
-                    <div className="doc-actions">
-                      {d.status === 'Pending' && (
-                        <button className="btn btn-outline btn-sm" onClick={() => attach(d.id)}>
-                          Attach file
-                        </button>
-                      )}
-                      {d.status === 'Received' && (
-                        <button
-                          className="btn btn-outline btn-sm"
-                          onClick={() => run(api.setLeadDocument(lead.id, d.id, { status: 'Verified' }))}
-                        >
-                          Mark verified
-                        </button>
-                      )}
-                      {d.status !== 'Pending' && (
-                        <button
-                          className="btn btn-outline btn-sm"
-                          onClick={() => run(api.setLeadDocument(lead.id, d.id, { status: 'Pending' }))}
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-            {api.isMock && (
-              <p className="hint pad">
-                Demo only: an attached file stays in this browser tab and is not uploaded or stored.
-              </p>
-            )}
+        {tab === 'tasks' && (
+          <section className="card">
+            <div className="card-head"><h2>Tasks</h2><button className="btn btn-sm" onClick={() => setModal('task')}>Add task</button></div>
+            <ErrorBox error={tasks.error} />
+            {tasks.data && <TaskList tasks={tasks.data.data} showLead={false} onChanged={bump} empty="No tasks for this lead yet." />}
           </section>
+        )}
 
+        {tab === 'quotations' && (
           <section className="card flush">
-            <div className="card-head">
-              <h2>Quotes</h2>
-              <span className="muted small">{lead.quotes.length || 'None yet'}</span>
-            </div>
-            {lead.quotes.length > 0 && (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Quote</th>
-                    <th>Sent</th>
-                    <th>Valid until</th>
-                    <th>By</th>
-                    <th className="num">Total</th>
+            <ErrorBox error={quotes.error} />
+            <table>
+              <thead><tr><th>Quotation</th><th>Status</th><th>Valid until</th><th>Sent</th><th className="num">Total</th></tr></thead>
+              <tbody>
+                {quotes.data?.data.map((q) => (
+                  <tr key={q.id} className="row-link" onClick={() => navigate(`/quotations/${q.id}`)}>
+                    <td><Link to={`/quotations/${q.id}`}><strong>{quoteName(q)}</strong></Link><div className="muted small">{label(q.type)}</div></td>
+                    <td><Tag value={q.status} />{q.expired && <Tag value="rejected">Expired</Tag>}</td>
+                    <td>{fmtDate(q.valid_until)}</td>
+                    <td>{fmtDate(q.sent_at)}</td>
+                    <td className="num">{money(q.total, q.currency)}</td>
                   </tr>
-                </thead>
+                ))}
+                {quotes.data?.data.length === 0 && <tr><td colSpan="5"><Empty>No quotation yet. Use “New quotation” above.</Empty></td></tr>}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {tab === 'emails' && (
+          <section className="card flush">
+            <ErrorBox error={emails.error} />
+            <table>
+              <thead><tr><th>Subject</th><th>To</th><th>How</th><th>Status</th><th>Prepared</th><th>Sent</th></tr></thead>
+              <tbody>
+                {emails.data?.data.map((e) => (
+                  <tr key={e.id}>
+                    <td><Link to={`/quotations/${e.quotation_id}`}>{e.subject}</Link><div className="muted small">by {e.creator_name}</div></td>
+                    <td>{e.to.join(', ')}{e.cc.length > 0 && <div className="muted small">cc {e.cc.join(', ')}</div>}</td>
+                    <td>{e.method === 'outlook' ? 'Outlook draft' : 'File'}</td>
+                    <td><Tag value={e.status === 'missing' || e.status === 'discarded' ? 'superseded' : e.status}>{label(e.status === 'draft' ? 'waiting' : e.status)}</Tag></td>
+                    <td>{fmtDateTime(e.created_at)}</td>
+                    <td>{fmtDateTime(e.sent_at)}</td>
+                  </tr>
+                ))}
+                {emails.data?.data.length === 0 && <tr><td colSpan="6"><Empty>No quotation has been emailed yet.</Empty></td></tr>}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {tab === 'details' && (
+          <>
+            <section className="card">
+              <div className="card-head"><h2>Company</h2><Link to={`/leads/${id}/edit`} className="small">Edit</Link></div>
+              <dl className="facts">
+                {[
+                  ['Type', label(l.entity_type)], ['CIN / LLPIN', l.entity_id], ['Incorporated on', fmtDate(l.incorporated_on)],
+                  ['Paid-up capital', money(l.paid_up_capital)], ['Authorised capital', money(l.authorized_capital)], ['Sector', l.sector],
+                  ['Industry', l.industry], ['State', l.state], ['District', l.district], ['City', l.city], ['ROC', l.roc], ['NIC code', l.nic_code],
+                  ['Company email', l.email], ['Registered address', l.registered_address],
+                ].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || '—'}</dd></div>)}
+                {l.profile_url && <div><dt>Profile</dt><dd><a href={l.profile_url} target="_blank" rel="noreferrer">Open link</a></dd></div>}
+              </dl>
+            </section>
+            <section className="card flush">
+              <div className="card-head"><h2>Contacts</h2><Link to={`/leads/${id}/edit`} className="small">Edit</Link></div>
+              <table>
                 <tbody>
-                  {lead.quotes.map((q) => (
-                    <tr key={q.id}>
-                      <td>
-                        <strong>{q.id}</strong>
-                        <div className="muted small">{q.items.map((i) => i.description).join(', ')}</div>
-                      </td>
-                      <td>{fmtDate(q.createdAt)}</td>
-                      <td>{fmtDate(q.validUntil)}</td>
-                      <td>{q.createdBy}</td>
-                      <td className="num">{money(q.total, q.currency)}</td>
+                  {l.contacts.map((c, i) => (
+                    <tr key={c.id}>
+                      <td><span className="who-cell"><Avatar name={c.name} size={24} /><strong>{c.name}</strong>{i === 0 && <Tag value="sent">Main</Tag>}</span></td>
+                      <td>{c.email || '—'}</td>
+                      <td>{c.phone || '—'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            )}
-          </section>
-        </div>
-
-        <div>
-          <section className="card">
-            <h2>Contact</h2>
-            <dl className="facts one">
-              <div><dt>Name</dt><dd>{lead.name}</dd></div>
-              <div><dt>Company</dt><dd>{lead.company || '—'}</dd></div>
-              <div><dt>Email</dt><dd>{lead.email || '—'}</dd></div>
-              <div><dt>Phone</dt><dd>{lead.phone || '—'}</dd></div>
-              <div><dt>Handled by</dt><dd>{lead.owner || '—'}</dd></div>
-            </dl>
-          </section>
-
-          <section className="card">
-            <h2>Activity</h2>
-            <form className="note-form" onSubmit={addNote}>
-              <textarea
-                rows="2"
-                placeholder="Add a note, e.g. called, waiting for passport copy"
-                aria-label="Add a note"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-              <button className="btn btn-outline btn-sm" disabled={!note.trim()}>
-                Add note
-              </button>
-            </form>
-            <ol className="timeline">
-              {(lead.activity || []).map((a, i) => (
-                <li key={i}>
-                  <p>{a.text}</p>
-                  <span className="muted small">
-                    {a.by} · {fmtDateTime(a.at)}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </section>
-        </div>
+            </section>
+          </>
+        )}
       </div>
-    </>
+
+      <aside className="panel" aria-label="Contact and notes">
+        <div className="profile">
+          <Avatar name={main?.name} size={64} />
+          <strong>{main?.name}</strong>
+          <span className="muted small">{[main?.phone, main?.email].filter(Boolean).join(' · ')}</span>
+          <div className="tags center"><Tag value={l.entity_type} /><Tag value={l.source} />{l.contacts.length > 1 && <Tag>{l.contacts.length} contacts</Tag>}</div>
+        </div>
+        <dl className="facts one">
+          <div>
+            <dt>Assigned to</dt>
+            <dd>
+              {isAdmin ? (
+                <select className="input" aria-label="Assigned to" value={l.assigned_to || ''} onChange={(e) => assign(e.target.value)}>
+                  <option value="">Nobody</option>
+                  {users.data?.data.filter((u) => u.active || u.id === l.assigned_to).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                </select>
+              ) : (l.assignee_name || 'Nobody')}
+            </dd>
+          </div>
+          <div><dt>Location</dt><dd>{[l.city, l.state].filter(Boolean).join(', ') || '—'}</dd></div>
+          <div><dt>Added</dt><dd>{fmtDate(l.created_at)}</dd></div>
+        </dl>
+        <div className="panel-label">Notes</div>
+        <Notes leadId={id} onAdded={bump} />
+      </aside>
+
+      {modal === 'task' && <TaskModal leadId={id} users={users.data?.data || []} onClose={() => setModal('')} onSaved={() => { setModal(''); setTab('tasks'); bump() }} />}
+      {modal === 'type' && (
+        <Modal title="Which quotation should be used?" onClose={() => setModal('')}>
+          <p className="muted gap-b">This lead's company type is “Other”, so pick the default text and price to start from.</p>
+          <div className="choice">
+            {['private_limited', 'opc', 'llp'].map((t) => <button key={t} className="btn" onClick={() => startQuote(t)}>{label(t)}</button>)}
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function TaskModal({ leadId, users, onClose, onSaved }) {
+  const { user } = useAuth()
+  const tomorrow = new Date(Date.now() + 86400000)
+  tomorrow.setHours(10, 0, 0, 0)
+  const local = new Date(tomorrow - tomorrow.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  const [form, setForm] = useState({ title: '', due: local, assigned_to: user.id })
+  const [error, setError] = useState(null)
+  const save = (e) => {
+    e.preventDefault()
+    api('POST', `/leads/${leadId}/tasks`, { title: form.title.trim(), due_at: form.due ? new Date(form.due).toISOString() : '', assigned_to: form.assigned_to })
+      .then(onSaved)
+      .catch(setError)
+  }
+  return (
+    <Modal title="Add a task" onClose={onClose}>
+      <form onSubmit={save}>
+        {error && !error.fields && <ErrorBox error={error} />}
+        <Field label="What needs doing? *" name="title" fields={error?.fields}>
+          <input autoFocus maxLength={300} placeholder="Call back" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+        </Field>
+        <Field label="Due *" name="due_at" fields={error?.fields}>
+          <input type="datetime-local" value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} />
+        </Field>
+        <Field label="For" name="assigned_to" fields={error?.fields}>
+          <select value={form.assigned_to} onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}>
+            {users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name}{u.id === user.id ? ' (me)' : ''}</option>)}
+          </select>
+        </Field>
+        <div className="modal-foot inline">
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={!form.title.trim()}>Add task</button>
+        </div>
+      </form>
+    </Modal>
   )
 }

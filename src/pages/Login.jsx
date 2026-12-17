@@ -1,111 +1,67 @@
-import { useEffect, useRef, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Navigate } from 'react-router-dom'
+import { isMock } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
-import { api } from '../api/index.js'
-import Logo from '../components/Logo.jsx'
-
-const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
-const GSI_SRC = 'https://accounts.google.com/gsi/client'
-
-function loadGoogleScript() {
-  if (window.google?.accounts?.id) return Promise.resolve()
-  return new Promise((resolve, reject) => {
-    const s = document.createElement('script')
-    s.src = GSI_SRC
-    s.async = true
-    s.onload = resolve
-    s.onerror = () => reject(new Error('Could not load Google sign-in. Check your internet connection.'))
-    document.head.appendChild(s)
-  })
-}
+import { ErrorBox, FieldError } from '../components/ui.jsx'
 
 export default function Login() {
-  const { user, ready, loginWithGoogle, loginDemo } = useAuth()
-  const navigate = useNavigate()
-  const slot = useRef(null)
-  const [error, setError] = useState('')
+  const { user, login } = useAuth()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [demo, setDemo] = useState([])
 
-  const run = async (fn) => {
-    setError('')
+  // Demo accounts exist only in the in-browser demo, never on the real server.
+  useEffect(() => {
+    if (isMock) import('../api/mock/seed.js').then((m) => setDemo(m.DEMO_USERS))
+  }, [])
+
+  if (user) return <Navigate to={user.must_change_password ? '/change-password' : '/'} replace />
+
+  const submit = async (e, creds) => {
+    e?.preventDefault()
+    setError(null)
     setBusy(true)
     try {
-      await fn()
-      navigate('/', { replace: true })
+      await login(creds?.email ?? email, creds?.password ?? password)
     } catch (err) {
-      setError(err.message)
+      setError(err.code === 'too_many_attempts' ? { message: 'Too many failed attempts. Please wait 15 minutes and try again.' } : err)
     } finally {
       setBusy(false)
     }
   }
 
-  useEffect(() => {
-    if (!CLIENT_ID) return
-    let cancelled = false
-    loadGoogleScript()
-      .then(() => {
-        if (cancelled || !slot.current) return
-        window.google.accounts.id.initialize({
-          client_id: CLIENT_ID,
-          callback: (res) => run(() => loginWithGoogle(res.credential)),
-        })
-        window.google.accounts.id.renderButton(slot.current, {
-          theme: 'outline',
-          size: 'large',
-          shape: 'rectangular',
-          text: 'signin_with',
-          width: 340,
-        })
-      })
-      .catch((e) => !cancelled && setError(e.message))
-    return () => {
-      cancelled = true
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  if (ready && user) return <Navigate to="/" replace />
-
   return (
-    <div className="login-page">
-      <aside className="login-brand">
-        <Logo size={20} />
-        <div>
-          <h2>Leads, statuses and quotes in one place.</h2>
-          <p>The internal workspace for the CSG Advisory team.</p>
-        </div>
-        <small>Internal use only</small>
-      </aside>
-
-      <main className="login-form">
-        <div className="login-card">
-          <h1>Sign in</h1>
-          <p className="muted">Use your Google account to continue.</p>
-
-          {error && (
-            <div className="error" role="alert">
-              {error}
-            </div>
-          )}
-
-          {CLIENT_ID ? (
-            <div className="google-slot" ref={slot} aria-busy={busy} />
-          ) : (
-            <>
-              <div className="setup-note" role="note">
-                Google sign-in is not set up yet. Add <code>VITE_GOOGLE_CLIENT_ID</code> to <code>.env.local</code>.
-              </div>
-              {api.loginDemo && (
-                <button className="btn btn-primary btn-block" disabled={busy} onClick={() => run(loginDemo)}>
-                  {busy ? 'Signing in…' : 'Continue as demo executive'}
-                </button>
-              )}
-            </>
-          )}
-
-          {api.isMock && <p className="hint">Local demo on sample data.</p>}
-        </div>
-      </main>
+    <div className="auth-page">
+      <form className="auth-card" onSubmit={submit}>
+        <div className="auth-logo"><span className="rail-logo">C</span> CSG Advisory <span className="muted">CRM</span></div>
+        <h1>Sign in</h1>
+        <p className="muted">Use the email and password your admin gave you.</p>
+        {error && !error.fields && <ErrorBox error={error} />}
+        <label className="field">
+          <span>Email</span>
+          <input type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+          <FieldError fields={error?.fields} name="email" />
+        </label>
+        <label className="field">
+          <span>Password</span>
+          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <FieldError fields={error?.fields} name="password" />
+        </label>
+        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        {demo.length > 0 && (
+          <div className="demo-box">
+            <strong>Demo mode</strong>
+            <span className="muted">This copy runs on made-up data in your browser. Pick a demo account:</span>
+            {demo.map((d) => (
+              <button type="button" key={d.email} className="btn btn-block" disabled={busy} onClick={() => submit(null, d)}>
+                Continue as {d.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </form>
     </div>
   )
 }

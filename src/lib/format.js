@@ -1,0 +1,51 @@
+export const STAGES = ['new', 'contacted', 'qualified', 'quoted', 'won', 'lost']
+export const SOURCES = ['excel', 'phone', 'whatsapp', 'email', 'referral', 'event', 'other']
+export const ENTITY_TYPES = ['private_limited', 'opc', 'llp', 'other']
+export const QUOTE_STATUSES = ['draft', 'ready', 'sent', 'accepted', 'rejected', 'superseded']
+
+const LABELS = {
+  private_limited: 'Private Limited', opc: 'OPC', llp: 'LLP', whatsapp: 'WhatsApp', excel: 'Excel',
+  cgst_sgst: 'CGST + SGST', gst: 'GST', vat: 'VAT', none: 'No tax',
+}
+export const label = (v) => LABELS[v] ?? (v ? v.charAt(0).toUpperCase() + v.slice(1).replace(/_/g, ' ') : '—')
+
+// Money travels as whole numbers in the smallest unit (paise).
+export const money = (minor, currency = 'INR') =>
+  minor == null ? '—' : new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(minor / 100)
+export const toMinor = (text) => (text === '' || text == null ? null : Math.round(Number(text) * 100))
+export const fromMinor = (minor) => (minor == null ? '' : String(minor / 100))
+
+export const fmtDate = (v) => (v ? new Date(v).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
+export const fmtDateTime = (v) =>
+  v ? new Date(v).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
+
+export const quoteName = (q) => (q.revision > 1 ? `${q.number}-R${q.revision}` : q.number)
+
+const shown = (v) => (v === null || v === '' || v === undefined ? 'empty' : String(v))
+
+// One sentence for a timeline entry. Unknown kinds are shown in a general way.
+export function timelineText({ kind, data: d = {} }) {
+  const q = d.number ? `Quotation ${quoteName(d)}` : 'Quotation'
+  switch (kind) {
+    case 'lead_created': return `Lead added from ${label(d.source)}.`
+    case 'lead_updated': return 'Details changed: ' + Object.entries(d).map(([k, v]) => `${label(k)} from ${shown(v.from)} to ${shown(v.to)}`).join('; ') + '.'
+    case 'stage_changed': return `Stage changed from ${label(d.from)} to ${label(d.to)}.${d.lost_reason ? ` Reason: ${d.lost_reason}` : ''}`
+    case 'lead_assigned': return `Assigned to ${d.to || 'nobody'}${d.from ? ` (was ${d.from})` : ''}.`
+    case 'note_added': return `Note: ${d.body}`
+    case 'task_created': return `Task added: ${d.title}, due ${fmtDateTime(d.due_at)}, for ${d.assignee}.`
+    case 'task_updated': return `Task changed: ${d.title}, due ${fmtDateTime(d.due_at)}, for ${d.assignee}.`
+    case 'task_completed': return `Task done: ${d.title}.`
+    case 'task_reopened': return `Task reopened: ${d.title}.`
+    case 'quotation_created': return `${q} started, ${money(d.total, d.currency)}.`
+    case 'quotation_updated': return `${q} edited, ${money(d.total, d.currency)}.`
+    case 'quotation_deleted': return `${q} deleted.`
+    case 'quotation_revised': return `${q} created as a new revision.`
+    case 'quotation_reopened': return `${q} reopened for editing.`
+    case 'quotation_email_prepared': return `${q}: email prepared for ${(d.to || []).join(', ')} (${d.method === 'outlook' ? 'Outlook draft' : 'file'}).`
+    case 'quotation_sent': return `${q} sent to ${(d.to || []).join(', ')}.`
+    case 'quotation_resent': return `${q} sent again to ${(d.to || []).join(', ')}.`
+    case 'quotation_accepted': return `${q} accepted by the client.`
+    case 'quotation_rejected': return `${q} declined by the client.${d.reason ? ` Reason: ${d.reason}` : ''}`
+    default: return label(kind) + '.'
+  }
+}

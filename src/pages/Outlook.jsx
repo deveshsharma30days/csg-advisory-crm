@@ -1,0 +1,90 @@
+import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { api } from '../api/client.js'
+import { ErrorBox, Modal } from '../components/ui.jsx'
+import { fmtDateTime } from '../lib/format.js'
+
+// A code from Microsoft works only once. React can run an effect twice in
+// development, so remember which codes were already handed in.
+const used = new Set()
+
+export default function Outlook() {
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const [state, setState] = useState(null)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [confirm, setConfirm] = useState(false)
+
+  useEffect(() => {
+    const code = params.get('code')
+    const st = params.get('state')
+    if (params.get('error')) {
+      // The agent cancelled at Microsoft. Do not call the API.
+      setError({ message: 'Connecting Outlook was cancelled. You can try again.' })
+      navigate('/outlook', { replace: true })
+    } else if (code && st) {
+      if (used.has(code)) return
+      used.add(code)
+      setBusy(true)
+      api('POST', '/outlook/callback', { code, state: st })
+        .then(setState)
+        .catch((e) => setError(e.status === 400 || e.status === 502 ? { message: `${e.message} Please start connecting again.` } : e))
+        .finally(() => {
+          setBusy(false)
+          navigate('/outlook', { replace: true })
+        })
+      return
+    }
+    api('GET', '/outlook').then(setState).catch(setError)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const connect = () => {
+    setBusy(true)
+    api('POST', '/outlook/connect').then((r) => (window.location = r.url)).catch((e) => { setError(e); setBusy(false) })
+  }
+  const disconnect = () => api('DELETE', '/outlook').then(() => api('GET', '/outlook')).then((s) => { setState(s); setConfirm(false) }).catch(setError)
+
+  return (
+    <div className="narrow">
+      <header className="page-head">
+        <div>
+          <h1>My Outlook</h1>
+          <p className="crumbs">Quotations are sent from your own mailbox. Connect it once.</p>
+        </div>
+      </header>
+      <ErrorBox error={error} />
+      <section className="card">
+        {busy && <p className="muted">Working…</p>}
+        {!busy && !state && !error && <p className="muted">Loading…</p>}
+        {!busy && state && !state.configured && (
+          <>
+            <h2>Outlook is not set up on the server</h2>
+            <p>You can still mail quotations: the Mail button downloads an email file that you open in Outlook and send yourself.</p>
+          </>
+        )}
+        {!busy && state?.configured && state.connected && (
+          <>
+            <h2>Connected</h2>
+            <p>Mailbox <strong>{state.mailbox}</strong>, connected {fmtDateTime(state.connected_at)}.</p>
+            <p className="muted gap-b">The Mail button puts a draft into this mailbox, and the CRM notices by itself when you send it.</p>
+            <button className="btn" onClick={() => setConfirm(true)}>Disconnect</button>
+          </>
+        )}
+        {!busy && state?.configured && !state.connected && (
+          <>
+            <h2>Not connected</h2>
+            <p className="gap-b">You will be taken to Microsoft to sign in, then brought back here. It must be finished within 10 minutes.</p>
+            <button className="btn btn-primary" onClick={connect}>Connect my Outlook</button>
+          </>
+        )}
+      </section>
+      {confirm && (
+        <Modal title="Disconnect Outlook?" onClose={() => setConfirm(false)} footer={<><button className="btn" onClick={() => setConfirm(false)}>Cancel</button><button className="btn btn-danger" onClick={disconnect}>Disconnect</button></>}>
+          <p>Drafts stay in Outlook, but the CRM will no longer notice when they are sent.</p>
+        </Modal>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,72 @@
+// The one door to the CRM API. Every screen calls api(), apiBlob() or
+// apiUpload() with the paths from the API guide.
+//   VITE_API_MODE=http   talks to the real server at VITE_API_BASE_URL
+//   anything else        uses the in-browser demo in ./mock/server.js
+
+export const isMock = import.meta.env.VITE_API_MODE !== 'http'
+const BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+
+// sessionStorage: survives the trip to Microsoft and back when connecting
+// Outlook, and is gone when the tab closes.
+const TOKEN_KEY = 'csgcrm.token'
+export const getToken = () => sessionStorage.getItem(TOKEN_KEY)
+export const setToken = (t) => (t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY))
+
+let handlers = { onSignedOut() {}, onPasswordChange() {} }
+export const setAuthHandlers = (h) => (handlers = h)
+
+const GENERAL = { code: 'unknown', message: 'Something went wrong. Please try again.' }
+
+async function send(method, path, { body, form, blob } = {}) {
+  let status, data, file, requestId
+  if (isMock) {
+    const mock = await import('./mock/server.js')
+    ;({ status, data, blob: file } = await mock.handle({ method, path, body, form, token: getToken() }))
+  } else {
+    let res
+    try {
+      res = await fetch(BASE + path, {
+        method,
+        headers: {
+          ...(getToken() ? { Authorization: 'Bearer ' + getToken() } : {}),
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
+      })
+    } catch {
+      throw { code: 'network', message: 'Could not reach the server. Check your connection and try again.' }
+    }
+    status = res.status
+    requestId = res.headers.get('X-Request-ID')
+    if (status === 204) return null
+    if (res.ok && blob) return res.blob()
+    // nginx can answer with an HTML page while the server restarts.
+    data = await res.json().catch(() => null)
+  }
+  if (status === 204) return null
+  if (status >= 200 && status < 300) return blob ? file : data
+  const error = { ...(data?.error ?? GENERAL), status }
+  if (requestId) console.error(`API ${method} ${path} failed: ${status} ${error.code}, X-Request-ID ${requestId}`)
+  if (status === 401 && path !== '/auth/login') handlers.onSignedOut()
+  if (error.code === 'password_change_required') handlers.onPasswordChange()
+  throw error
+}
+
+export const api = (method, path, body) => send(method, path, { body })
+export const apiBlob = (path) => send('GET', path, { blob: true })
+export const apiUpload = (path, form) => send('POST', path, { form })
+
+// Builds "?a=1&b=2", leaving out empty values.
+export function qs(params) {
+  const p = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) if (v !== '' && v != null) p.set(k, v)
+  const s = p.toString()
+  return s ? '?' + s : ''
+}
+
+export function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob)
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
+}

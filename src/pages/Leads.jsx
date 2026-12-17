@@ -1,65 +1,217 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api/index.js'
-import LeadTable from '../components/LeadTable.jsx'
+import { Link, useSearchParams } from 'react-router-dom'
+import { api, isMock, qs } from '../api/client.js'
+import Notes from '../components/Notes.jsx'
+import StageSelect, { useStageChange } from '../components/StageSelect.jsx'
+import { Avatar, Empty, ErrorBox, Pager, SampleChip, Stage, StageDot, Tag, useLoad } from '../components/ui.jsx'
+import { ENTITY_TYPES, SOURCES, STAGES, fmtDate, label } from '../lib/format.js'
+
+const FILTERS = ['q', 'stage', 'source', 'entity_type', 'assigned_to', 'state', 'import_id']
 
 export default function Leads() {
-  const [leads, setLeads] = useState(null)
-  const [meta, setMeta] = useState({ services: [], statuses: [] })
-  const [status, setStatus] = useState('')
-  const [q, setQ] = useState('')
-  const [error, setError] = useState('')
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') || 'kanban'
+  const filters = Object.fromEntries(FILTERS.map((k) => [k, params.get(k) || '']))
+  const offset = Number(params.get('offset')) || 0
+  const [selected, setSelected] = useState(null)
+  const [error, setError] = useState(null)
+  const [tick, setTick] = useState(0)
+  const users = useLoad(() => api('GET', '/users'), [])
 
-  useEffect(() => {
-    Promise.all([api.listLeads(), api.getMeta()])
-      .then(([l, m]) => {
-        setLeads(l)
-        setMeta(m)
-      })
-      .catch((e) => setError(e.message))
-  }, [])
+  const set = (patch) => {
+    const next = { view, ...filters, ...patch }
+    setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v !== '' && v != null)))
+  }
+  const [search, setSearch] = useState(filters.q)
+  useEffect(() => setSearch(filters.q), [filters.q])
 
-  if (error) return <div className="error">{error}</div>
-  if (!leads) return <p className="muted">Loading…</p>
-
-  const needle = q.trim().toLowerCase()
-  const shown = leads.filter(
-    (l) =>
-      (!status || l.status === status) &&
-      (!needle || `${l.name} ${l.company} ${l.country} ${l.email}`.toLowerCase().includes(needle)),
-  )
+  const refresh = (lead, err) => {
+    if (err) return setError(err)
+    setError(null)
+    setTick((t) => t + 1)
+    if (lead && selected?.id === lead.id) setSelected(lead)
+  }
+  const active = FILTERS.filter((k) => filters[k] && !(view === 'kanban' && k === 'stage')).length
 
   return (
-    <>
-      <header className="page-head">
-        <div>
-          <h1>
-            Leads
-            {api.isMock && <span className="sample-chip">Sample data</span>}
-          </h1>
-          <p className="muted">
-            {shown.length} of {leads.length} leads. Click a lead to open it.
-          </p>
-        </div>
-        <div className="filters">
-          <input
-            className="input"
-            type="search"
-            placeholder="Search name, company, country"
-            aria-label="Search leads"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <select className="input" aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All statuses</option>
-            {meta.statuses.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
+    <div className={`with-panel ${selected ? 'open' : ''}`}>
+      <div className="panel-main">
+        <header className="page-head">
+          <div>
+            <h1>Leads {isMock && <SampleChip />}</h1>
+            <p className="crumbs">Companies and their directors, from first contact to won or lost.</p>
+          </div>
+          <div className="head-actions">
+            <Link to="/import" className="btn">Import from Excel</Link>
+            <Link to="/leads/new" className="btn btn-primary">Add a lead</Link>
+          </div>
+        </header>
+
+        <div className="toolbar">
+          <div className="seg">
+            <button className={view === 'kanban' ? 'on' : ''} onClick={() => set({ view: 'kanban', offset: '' })}>Board</button>
+            <button className={view === 'table' ? 'on' : ''} onClick={() => set({ view: 'table', offset: '' })}>Table</button>
+          </div>
+          <form onSubmit={(e) => { e.preventDefault(); set({ q: search.trim(), offset: '' }) }}>
+            <input className="input" type="search" placeholder="Company, CIN, contact, email, phone" aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </form>
+          {view === 'table' && (
+            <select className="input" aria-label="Stage" value={filters.stage} onChange={(e) => set({ stage: e.target.value, offset: '' })}>
+              <option value="">All stages</option>
+              {STAGES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+            </select>
+          )}
+          <select className="input" aria-label="Company type" value={filters.entity_type} onChange={(e) => set({ entity_type: e.target.value, offset: '' })}>
+            <option value="">All company types</option>
+            {ENTITY_TYPES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
           </select>
+          <select className="input" aria-label="Source" value={filters.source} onChange={(e) => set({ source: e.target.value, offset: '' })}>
+            <option value="">All sources</option>
+            {SOURCES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+          </select>
+          <select className="input" aria-label="Assigned to" value={filters.assigned_to} onChange={(e) => set({ assigned_to: e.target.value, offset: '' })}>
+            <option value="">Anyone</option>
+            <option value="me">Me</option>
+            <option value="none">Nobody</option>
+            {users.data?.data.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </select>
+          {active > 0 && <button className="btn btn-sm" onClick={() => setParams({ view })}>Clear filters</button>}
         </div>
-      </header>
-      <section className="card flush">
-        <LeadTable leads={shown} services={meta.services} />
-      </section>
-    </>
+        {filters.import_id && <p className="notice">Showing the leads of one Excel import.</p>}
+        <ErrorBox error={error} />
+
+        {view === 'kanban' ? (
+          <Board filters={filters} tick={tick} selected={selected} onSelect={setSelected} onMoved={refresh} />
+        ) : (
+          <Table filters={filters} offset={offset} tick={tick} selected={selected} onSelect={setSelected} onPage={(o) => set({ offset: o || '' })} />
+        )}
+      </div>
+
+      {selected && <LeadPanel lead={selected} onClose={() => setSelected(null)} onSaved={refresh} />}
+    </div>
+  )
+}
+
+function Board({ filters, tick, selected, onSelect, onMoved }) {
+  const { stage, ...rest } = filters
+  const key = JSON.stringify(rest)
+  const { data, error } = useLoad(
+    () => Promise.all(STAGES.map((s) => api('GET', '/leads' + qs({ ...rest, stage: s, limit: 30 })))),
+    [key, tick],
+  )
+  const { change, dialog } = useStageChange(onMoved)
+  const [over, setOver] = useState('')
+
+  if (error && !data) return <ErrorBox error={error} />
+  if (!data) return <p className="muted">Loading…</p>
+  const all = data.flatMap((d) => d.data)
+
+  return (
+    <div className="board">
+      {STAGES.map((s, i) => (
+        <section
+          key={s}
+          className={`column ${over === s ? 'over' : ''}`}
+          onDragOver={(e) => { e.preventDefault(); setOver(s) }}
+          onDragLeave={() => setOver('')}
+          onDrop={(e) => {
+            setOver('')
+            const lead = all.find((l) => l.id === e.dataTransfer.getData('text/plain'))
+            if (lead) change(lead, s)
+          }}
+        >
+          <h2><StageDot stage={s} />{label(s)} <span className="muted">{data[i].total}</span></h2>
+          {data[i].data.map((l) => (
+            <article
+              key={l.id}
+              className={`lead-card ${selected?.id === l.id ? 'on' : ''}`}
+              draggable
+              onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)}
+              onClick={() => onSelect(l)}
+              onKeyDown={(e) => e.key === 'Enter' && onSelect(l)}
+              tabIndex={0}
+              role="button"
+              aria-label={`${l.company}, ${label(l.stage)}`}
+            >
+              <div className="tags"><Tag value={l.entity_type} /><Tag value={l.source} /></div>
+              <strong>{l.company}</strong>
+              <p>{l.contacts[0]?.name}{l.contacts.length > 1 ? ` +${l.contacts.length - 1}` : ''} · {[l.city, l.state].filter(Boolean).join(', ') || 'No location'}</p>
+              <footer>
+                <Avatar name={l.assignee_name} size={22} />
+                <span className="muted">#{l.reference} · {fmtDate(l.created_at)}</span>
+              </footer>
+            </article>
+          ))}
+          {data[i].data.length === 0 && <Empty>Nothing here.</Empty>}
+          {data[i].total > data[i].data.length && (
+            <Link className="more" to={`/leads?view=table&stage=${s}`}>See all {data[i].total}</Link>
+          )}
+        </section>
+      ))}
+      {dialog}
+    </div>
+  )
+}
+
+function Table({ filters, offset, tick, selected, onSelect, onPage }) {
+  const key = JSON.stringify(filters)
+  const { data, error } = useLoad(() => api('GET', '/leads' + qs({ ...filters, limit: 25, offset })), [key, offset, tick])
+  if (error && !data) return <ErrorBox error={error} />
+  if (!data) return <p className="muted">Loading…</p>
+  return (
+    <section className="card flush">
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Company</th><th>Main contact</th><th>Type</th><th>State</th><th>Source</th><th>Added</th><th>Assigned to</th><th>Stage</th></tr>
+          </thead>
+          <tbody>
+            {data.data.map((l) => (
+              <tr key={l.id} className={`row-link ${selected?.id === l.id ? 'on' : ''}`} tabIndex={0} onClick={() => onSelect(l)} onKeyDown={(e) => e.key === 'Enter' && onSelect(l)}>
+                <td className="muted">{l.reference}</td>
+                <td><strong>{l.company}</strong><div className="muted small">{l.entity_id}</div></td>
+                <td>{l.contacts[0]?.name}<div className="muted small">{l.contacts[0]?.phone || l.contacts[0]?.email}</div></td>
+                <td><Tag value={l.entity_type} /></td>
+                <td>{l.state || '—'}</td>
+                <td>{label(l.source)}</td>
+                <td>{fmtDate(l.created_at)}</td>
+                <td><span className="who-cell"><Avatar name={l.assignee_name} size={22} />{l.assignee_name || 'Nobody'}</span></td>
+                <td><Stage stage={l.stage} /></td>
+              </tr>
+            ))}
+            {data.data.length === 0 && <tr><td colSpan="9"><Empty>No leads match these filters.</Empty></td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <Pager {...data} onChange={onPage} />
+    </section>
+  )
+}
+
+// The right-hand panel: who the lead is, its stage, and its notes.
+function LeadPanel({ lead, onClose, onSaved }) {
+  const main = lead.contacts[0]
+  return (
+    <aside className="panel" aria-label={`Lead ${lead.company}`}>
+      <div className="panel-top">
+        <button className="icon-btn" onClick={onClose} aria-label="Close panel">✕</button>
+        <Link to={`/leads/${lead.id}`} className="btn btn-sm btn-primary">Open lead</Link>
+      </div>
+      <div className="profile">
+        <Avatar name={main?.name} size={64} />
+        <strong>{main?.name}</strong>
+        <span className="muted">{lead.company}</span>
+        <span className="muted small">{[main?.phone, main?.email].filter(Boolean).join(' · ')}</span>
+        <div className="tags center"><Tag value={lead.entity_type} /><Tag value={lead.source} />{lead.contacts.length > 1 && <Tag>{lead.contacts.length} contacts</Tag>}</div>
+      </div>
+      <dl className="facts one">
+        <div><dt>Stage</dt><dd><StageSelect lead={lead} onSaved={onSaved} /></dd></div>
+        <div><dt>Assigned to</dt><dd>{lead.assignee_name || 'Nobody'}</dd></div>
+        <div><dt>Location</dt><dd>{[lead.city, lead.state].filter(Boolean).join(', ') || '—'}</dd></div>
+        {lead.stage === 'lost' && <div><dt>Lost because</dt><dd>{lead.lost_reason}</dd></div>}
+      </dl>
+      <div className="panel-label">Notes</div>
+      <Notes leadId={lead.id} />
+    </aside>
   )
 }
