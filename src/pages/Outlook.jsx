@@ -61,14 +61,14 @@ export default function Outlook() {
         {!busy && state && !state.configured && (
           <>
             <h2>Outlook is not set up on the server</h2>
-            <p>You can still mail quotations: the Mail button downloads an email file that you open in Outlook and send yourself.</p>
+            <p>The backend team still has to connect the CRM to Microsoft. Until then you can mail quotations from “Send to client”: copy and paste into Outlook, or download an Outlook file, and send it yourself.</p>
           </>
         )}
         {!busy && state?.configured && state.connected && (
           <>
             <h2>Connected</h2>
             <p>Mailbox <strong>{state.mailbox}</strong>, connected {fmtDateTime(state.connected_at)}.</p>
-            <p className="muted gap-b">The Mail button puts a draft into this mailbox, and the CRM notices by itself when you send it.</p>
+            <p className="muted gap-b">On a quotation, “Send to client” → “Put a draft in my Outlook” places the quotation in this mailbox as a draft. You press Send in Outlook, and the CRM notices by itself.</p>
             <button className="btn" onClick={() => setConfirm(true)}>Disconnect</button>
           </>
         )}

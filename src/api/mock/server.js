@@ -582,7 +582,8 @@ const routes = [
     const q = quote(db, id)
     if (['rejected', 'superseded'].includes(q.status)) fail(409, 'not_current', 'Rejected or superseded')
     if (newerExists(db, q)) fail(409, 'newer_revision', 'There is a newer revision')
-    if (body.method === 'outlook') fail(409, 'outlook_not_configured', 'The server is not set up for Outlook')
+    const viaOutlook = body.method === 'outlook'
+    if (viaOutlook && !db.outlook?.[user.id]) fail(409, 'outlook_not_connected', 'Connect your Outlook first')
     const to = body.to?.length ? body.to : [q.content.recipient_email].filter(Boolean)
     const f = {}
     if (!to.length) f.recipient_email = 'is required'
@@ -591,11 +592,11 @@ const routes = [
     if (q.content.valid_until < today()) f.valid_until = q.status === 'draft' ? 'has passed. Set a new date' : 'has passed. Create a revision'
     if (Object.keys(f).length) invalid(f)
     db.emails.filter((e) => e.quotation_id === id && e.status === 'draft').forEach((e) => (e.status = 'discarded'))
-    const e = { id: uid(), lead_id: q.lead_id, quotation_id: id, created_by: user.id, method: 'file', status: 'draft', to, cc: body.cc || [], subject: draw(db, q, q.content).subject, outlook_url: '', created_at: now(), sent_at: null }
+    const e = { id: uid(), lead_id: q.lead_id, quotation_id: id, created_by: user.id, method: viaOutlook ? 'outlook' : 'file', status: 'draft', to, cc: body.cc || [], subject: body.subject || draw(db, q, q.content).subject, outlook_url: viaOutlook ? 'https://outlook.office.com/mail/drafts' : '', created_at: now(), sent_at: null }
     db.emails.push(e)
     if (q.status === 'draft') q.status = 'ready'
     q.updated_at = now()
-    log(db, q.lead_id, user, 'quotation_email_prepared', { ...quoteData(q), to, method: 'file' })
+    log(db, q.lead_id, user, 'quotation_email_prepared', { ...quoteData(q), to, method: e.method })
     return [201, emailView(db, e)]
   }],
   ['POST', '/quotations/:id/mark-sent', ({ db, user }, id) => {
@@ -620,10 +621,15 @@ const routes = [
     return { blob: emlFile(d.form, { ...d.ctx, subject: d.subject }, e.to) }
   }],
 
-  ['GET', '/outlook', () => ({ configured: false, connected: false, mailbox: '', connected_at: null })],
-  ['POST', '/outlook/connect', () => fail(409, 'outlook_not_configured', 'The server is not set up for Outlook')],
-  ['POST', '/outlook/callback', () => fail(409, 'outlook_not_configured', 'The server is not set up for Outlook')],
-  ['DELETE', '/outlook', () => undefined],
+  // The demo pretends the server is set up for Outlook. "Connecting" skips
+  // Microsoft and comes straight back; no mailbox is touched and nothing is sent.
+  ['GET', '/outlook', ({ db, user }) => ({ configured: true, connected: !!db.outlook?.[user.id], mailbox: db.outlook?.[user.id] ? user.email : '', connected_at: db.outlook?.[user.id] || null })],
+  ['POST', '/outlook/connect', () => ({ url: '/outlook?code=demo-' + uid() + '&state=demo' })],
+  ['POST', '/outlook/callback', ({ db, user }) => {
+    db.outlook = { ...db.outlook, [user.id]: now() }
+    return { configured: true, connected: true, mailbox: user.email, connected_at: db.outlook[user.id] }
+  }],
+  ['DELETE', '/outlook', ({ db, user }) => { if (db.outlook) delete db.outlook[user.id] }],
 ].map(([method, path, fn]) => [method, new RegExp('^' + path.replace(/:\w+/g, '([^/]+)') + '$'), fn])
 
 // One request in, one answer out: { status, data } or { status, blob }.

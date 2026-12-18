@@ -35,9 +35,67 @@ Please add:
 
 Timeline: `quotation_sent` should carry `file_name` and `template`.
 
-If the Outlook draft flow (`method: "outlook"`) stays, it needs to accept our
-HTML as the body and our PDF as the attachment (by `s3_key`), instead of
-drawing its own.
+### Outlook: setting it up, and drafts with our template
+
+The frontend is ready for Outlook: the "My Outlook" page connects and
+disconnects, and "Send to client" has a "Put a draft in my Outlook" button.
+Today the page says "Outlook is not set up on the server". Two things are
+needed from you.
+
+**A. Set Outlook up on the server**
+
+1. Register the app in Microsoft Entra with delegated permissions
+   `Mail.ReadWrite`, `User.Read`, `offline_access`, and create a client
+   secret.
+2. Add a **Web** redirect address that is the frontend's Outlook page on the
+   address agents really use: `https://<CRM address>/outlook`. Set the very
+   same value as `OUTLOOK_REDIRECT_URL`.
+3. Put the tenant ID, client ID and secret in the backend `.env` and restart.
+
+After this, `GET /outlook` answers `configured: true` and agents can connect.
+
+**B. Let the draft carry our quotation**
+
+The templates are made in the frontend, so the draft must not be drawn by the
+server. The frontend already sends this when the agent presses the button
+(the extra fields are new; today they would be refused as unknown fields):
+
+```
+POST /quotations/{id}/email
+{
+  "method": "outlook",
+  "to": ["client@example.com"],
+  "cc": [],
+  "subject": "Compliance Framework for FY 2026-27 - ... (Q-1001)",
+  "html": "<!DOCTYPE html>...",
+  "inline_images": [
+    { "cid": "csglogo@quote", "name": "logo.png",
+      "content_type": "image/png", "data": "<base64>" }
+  ],
+  "pdf_html": "<!DOCTYPE html>...",
+  "file_name": "Q-1001_Client_Name.pdf",
+  "template": "executive"
+}
+```
+
+- `html`: the email body, used as it is. It refers to the logo as
+  `cid:csglogo@quote`; attach each entry of `inline_images` to the draft as an
+  inline attachment with that content ID.
+- `pdf_html`: the same quotation as a printable A4 page. Please turn it into
+  a PDF on the server, attach it to the draft as `file_name`, and keep it as
+  the stored file of this send (the S3 file above). If you would rather have
+  the browser upload a finished PDF, tell us and we will send an `s3_key`
+  instead.
+- `subject`, `template`, `file_name`: also for the send log.
+- Limits we expect: `html` and `pdf_html` up to about 400 KB each, the logo
+  up to about 100 KB.
+- The answer stays the email object as now, with `outlook_url` pointing to
+  the draft. Noticing that the agent pressed Send, and moving the quotation
+  to `sent`, stays as it is.
+- When these fields are absent, behave as today.
+
+Until B is done the button answers "the server does not accept our template
+yet" and agents use copy and paste or the `.eml` file.
 
 
 ## 2. Quotation fields that are missing

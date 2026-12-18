@@ -282,6 +282,22 @@ export function emlFile(form, ctx, to = []) {
   return new Blob([parts.join('\r\n')], { type: 'message/rfc822' })
 }
 
+// What the server needs to put this quotation into the agent's Outlook as a
+// draft: the email body with our template, the logo as an inline picture, and
+// the page the PDF attachment is made from.
+export function outlookDraft(form, ctx) {
+  const subject = ctx.subject || subjectLine(form, ctx)
+  const logo = form.logoMode !== 'text' && LOGO.match(/^data:(image\/[a-z]+);base64,(.*)$/)
+  return {
+    subject,
+    html: mailPage(renderQuotation(form, ctx, logo ? 'eml' : 'email'), subject),
+    inline_images: logo ? [{ cid: 'csglogo@quote', name: 'logo.png', content_type: logo[1], data: logo[2] }] : [],
+    pdf_html: docPage(renderQuotation(form, ctx), { title: subject }),
+    file_name: fileName(form, ctx, 'pdf'),
+    template: templateOf(form),
+  }
+}
+
 // The name the PDF and the .eml get, and the name that is logged when it is sent.
 export const fileName = (form, ctx, ext) => (`${ctx.number || 'quotation'}_${plainB(form.client) || 'client'}`).replace(/[^A-Za-z0-9._-]+/g, '_') + '.' + ext
 
