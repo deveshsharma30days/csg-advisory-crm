@@ -96,7 +96,6 @@ export function renderQuotation(form, ctx, mode = 'doc') {
   const webHref = web ? (okUrl(web) ? web : 'https://' + web) : ''
   const Rt = (x, st = '') => `<div align="right" style="text-align:right;${f(11.5, MUTE, st, SANS)}">${x}</div>`
   const corp = [
-    ctx.company.name && Rt(`<b style="color:${dark}">${esc(ctx.company.name)}</b>`, 'font-size:12.5px;'),
     ctx.company.cin && Rt('CIN: ' + esc(ctx.company.cin)),
     ctx.company.address && Rt(esc(ctx.company.address).replace(/\n/g, '<br>')),
     web && Rt(`<a href="${esc(webHref)}" style="color:${col};text-decoration:none;font-weight:600">${esc(web)}</a>`, 'margin-top:4px;'),
