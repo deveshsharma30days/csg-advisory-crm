@@ -656,3 +656,12 @@ td .lead-mail, td .lead-mail-phone { white-space: nowrap; overflow-wrap: normal;
 .osrc-tiles .tile strong { font-size: 18px; }
 .osrc-vendor { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .osrc-head { flex-wrap: wrap; }
+
+.card-head.pad { padding: 14px 16px 0; } p.pad { padding: 0 16px 14px; }
+.osrc-status { height: 30px; min-width: 118px; }
+tr.osrc-late td { background: #fffaf0; }
+.osrc-late-text { color: #b45309; font-weight: 600; }
+tr.osrc-detail td { background: #fafbfc; }
+tr.osrc-detail .osrc-vendor { margin: 0; padding-top: 0; border-top: 0; }
+.tile.loss strong, .tile.loss span { color: #b91c1c; }
+.osrc-hint { margin: 8px 0 0; }

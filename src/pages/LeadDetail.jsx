@@ -5,7 +5,6 @@ import { useAuth } from '../auth/AuthContext.jsx'
 import { EscalateModal, EscalationItem, ResolveModal } from '../components/Escalations.jsx'
 import LeadDocuments from '../components/LeadDocuments.jsx'
 import LeadOutsourcing from '../components/LeadOutsourcing.jsx'
-import { outsourcedCount } from '../outsource/store.js'
 import Notes from '../components/Notes.jsx'
 import StageSelect from '../components/StageSelect.jsx'
 import TaskList from '../components/TaskList.jsx'
@@ -35,6 +34,7 @@ export default function LeadDetail() {
   const tasks = useLoad(() => api('GET', `/tasks?lead_id=${id}&limit=50`), [id, tick])
   const quotes = useLoad(() => api('GET', `/quotations?lead_id=${id}&limit=50`), [id, tick])
   const emails = useLoad(() => api('GET', `/leads/${id}/emails?limit=50`), [id, tick])
+  const outsourcing = useLoad(() => api('GET', `/leads/${id}/outsourcing`), [id, tick])
   // Only the escalations this user may read. Others see just the count on the lead.
   const escalations = useLoad(() => api('GET', `/escalations?lead_id=${id}&limit=100`), [id, tick])
 
@@ -48,7 +48,7 @@ export default function LeadDetail() {
     lead.setData(next)
     bump()
   }
-  const outsourced = outsourcedCount(id) // kept in this browser for now
+  const outsourced = outsourcing.data?.data.filter((o) => o.status !== 'cancelled').length
   const stage = PIPELINE.indexOf(l.stage)
   const openTasks = tasks.data?.data.filter((t) => !t.completed_at).length
   const accepted = quotes.data?.data.some((q) => q.status === 'accepted')
@@ -218,7 +218,7 @@ export default function LeadDetail() {
         )}
 
         {tab === 'documents' && <LeadDocuments lead={l} />}
-        {tab === 'outsourcing' && <LeadOutsourcing lead={l} onChanged={bump} />}
+        {tab === 'outsourcing' && <LeadOutsourcing lead={l} list={outsourcing} onChanged={bump} />}
 
         {tab === 'details' && (
           <>

@@ -77,7 +77,7 @@ async function send(method, path, { body, form, blob } = {}) {
   }
   if (status === 204) return null
   if (status >= 200 && status < 300) return blob ? file : data
-  const error = { ...(data?.error ?? GENERAL), status }
+  const error = { ...(data?.error ?? (data?.code ? data : GENERAL)), status }
   if (requestId) console.error(`API ${method} ${path} failed: ${status} ${error.code}, X-Request-ID ${requestId}`)
   if (status === 401 && path !== '/auth/login') handlers.onSignedOut()
   if (error.code === 'password_change_required') handlers.onPasswordChange()

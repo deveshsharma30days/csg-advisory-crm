@@ -7,7 +7,7 @@ import { buildSeed } from './seed.js'
 import { buildCtx, fromContent, inWords, loadExtras, loadFirm } from '../../quote/model.js'
 import { docPage, emlFile, renderQuotation, subjectLine } from '../../quote/render.js'
 
-const KEY = 'csgcrm.mock.v4'
+const KEY = 'csgcrm.mock.v5'
 const uid = () => crypto.randomUUID()
 const now = () => new Date().toISOString()
 const today = (plus = 0) => new Date(Date.now() + plus * 86400000).toISOString().slice(0, 10)
@@ -167,6 +167,42 @@ const ROLES = [
 // May this user give the role to someone (and so manage people who have it)?
 const canGive = (user, role) => (user.role === 'super_admin' ? true : user.role === 'admin' ? role === 'agent' : false)
 const forbidden = () => fail(403, 'forbidden', 'You may not do this')
+
+// ---- outsourced work ---------------------------------------------------
+const WORK_TEXT = ['work', 'firm_name', 'contact_person', 'mobile', 'email', 'gstin', 'pan', 'address', 'bank_details', 'notes']
+const WORK_FIELDS = [...WORK_TEXT, 'cost', 'paid', 'status', 'due_on']
+const workView = (db, o) => ({ ...o, creator_name: nameOf(db, o.created_by) })
+function workBody(old, body) {
+  const o = { cost: null, paid: 0, status: 'planned', due_on: null, ...Object.fromEntries(WORK_TEXT.map((k) => [k, ''])), ...Object.fromEntries(WORK_FIELDS.filter((k) => k in old).map((k) => [k, old[k]])) }
+  for (const k of WORK_FIELDS) if (k in body) o[k] = WORK_TEXT.includes(k) ? String(body[k] ?? '').trim() : body[k]
+  o.gstin = o.gstin.toUpperCase(); o.pan = o.pan.toUpperCase(); o.paid = o.paid ?? 0; o.status = o.status ?? 'planned'; o.due_on = o.due_on || null
+  const f = {}
+  if (!o.work) f.work = 'is required'
+  if (!o.firm_name) f.firm_name = 'is required'
+  if (o.cost == null) f.cost = 'is required'
+  else if (o.cost < 0) f.cost = 'must not be negative'
+  if (o.paid > o.cost) f.paid = 'must not be more than the cost'
+  if (!['planned', 'in_progress', 'completed', 'cancelled'].includes(o.status)) f.status = 'is not a status'
+  if (o.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(o.gstin)) f.gstin = 'must be a valid GSTIN'
+  if (o.pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(o.pan)) f.pan = 'must be a valid PAN'
+  if (o.email && !/^\S+@\S+\.\S+$/.test(o.email)) f.email = 'must be a valid email address'
+  if (Object.keys(f).length) invalid(f)
+  return o
+}
+// Revenue is the accepted quotations before tax; cancelled work does not count.
+function pnlOf(db, leadId) {
+  const accepted = db.quotations.filter((q) => q.lead_id === leadId && q.status === 'accepted')
+  const inr = accepted.filter((q) => q.content.currency === 'INR')
+  const revenue = inr.reduce((s, q) => { const t = totals(q.content); return s + t.subtotal - t.discount }, 0)
+  const live = db.outsourcing.filter((o) => o.lead_id === leadId && o.status !== 'cancelled')
+  const cost = live.reduce((s, o) => s + o.cost, 0), paid = live.reduce((s, o) => s + o.paid, 0)
+  const other = {}
+  for (const q of accepted.filter((x) => x.content.currency !== 'INR')) {
+    const t = totals(q.content), c = (other[q.content.currency] ||= { currency: q.content.currency, quotations: 0, before_tax: 0, tax: 0, total: 0 })
+    c.quotations++; c.before_tax += t.subtotal - t.discount; c.total += t.total; c.tax = c.total - c.before_tax
+  }
+  return { currency: 'INR', revenue, accepted_quotations: inr.length, outsourcing_cost: cost, outsourcing_paid: paid, outsourcing_due: cost - paid, profit: revenue - cost, margin_bps: revenue ? Math.round(((revenue - cost) / revenue) * 10000) : null, other_currencies: Object.values(other) }
+}
 const lead = (db, id) => db.leads.find((l) => l.id === id) || notFound()
 const quote = (db, id) => db.quotations.find((q) => q.id === id) || notFound()
 const newerExists = (db, q) => db.quotations.some((x) => x.number === q.number && x.revision > q.revision)
@@ -347,6 +383,31 @@ const routes = [
       assigned++
     }
     return { assigned, unchanged }
+  }],
+  ['GET', '/leads/:id/outsourcing', ({ db }, id) => { lead(db, id); return { data: db.outsourcing.filter((o) => o.lead_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at)).map((o) => workView(db, o)), pnl: pnlOf(db, id) } }],
+  ['GET', '/leads/:id/pnl', ({ db }, id) => { lead(db, id); return pnlOf(db, id) }],
+  ['POST', '/leads/:id/outsourcing', ({ db, user, body }, id) => {
+    lead(db, id)
+    onlyFields(body, WORK_FIELDS)
+    const o = { id: uid(), lead_id: id, ...workBody({}, body), created_by: user.id, created_at: now(), updated_at: now() }
+    db.outsourcing.push(o)
+    log(db, id, user, 'outsourcing_added', { work: o.work, firm_name: o.firm_name, cost: o.cost, status: o.status })
+    return [201, workView(db, o)]
+  }],
+  ['PATCH', '/outsourcing/:id', ({ db, user, body }, id) => {
+    const o = db.outsourcing.find((x) => x.id === id) || notFound()
+    onlyFields(body, WORK_FIELDS)
+    const next = workBody(o, body)
+    const changes = Object.fromEntries(Object.keys(next).filter((k) => next[k] !== o[k]).map((k) => [k, { from: o[k], to: next[k] }]))
+    Object.assign(o, next, { updated_at: now() })
+    if (Object.keys(changes).length) log(db, o.lead_id, user, 'outsourcing_updated', { work: o.work, firm_name: o.firm_name, cost: o.cost, status: o.status, changes })
+    return workView(db, o)
+  }],
+  ['DELETE', '/outsourcing/:id', ({ db, user }, id) => {
+    const o = db.outsourcing.find((x) => x.id === id) || notFound()
+    if (o.created_by !== user.id && !isAdmin(user)) forbidden()
+    db.outsourcing = db.outsourcing.filter((x) => x.id !== id)
+    log(db, o.lead_id, user, 'outsourcing_removed', { work: o.work, firm_name: o.firm_name, cost: o.cost, status: o.status })
   }],
   ['POST', '/leads/:id/escalations', ({ db, user, body }, id) => {
     const l = lead(db, id)

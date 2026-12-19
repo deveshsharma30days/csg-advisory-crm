@@ -198,57 +198,18 @@ Security we are counting on:
 - CORS for the portal's address, since clients are not signed in to the CRM.
 
 
-## 4. New: outsourced work on a lead
+## 4. Outsourced work on a lead: done
 
-Sometimes part of a lead's work goes to another firm, and that costs us. We
-want to record it on the lead: what is outsourced, what it costs, and the
-details of the firm. The screen exists (lead page, "Outsourcing" tab) and
-keeps its data in the browser until these endpoints exist.
+Built by the backend (thank you) and in use: the lead page's "Outsourcing"
+tab calls `GET/POST /leads/{id}/outsourcing`, `PATCH/DELETE /outsourcing/{id}`
+and shows the P&L that comes with the list.
 
-One entry:
+Still open, small:
 
-```json
-{
-  "id": "...",
-  "lead_id": "...",
-  "work": "DSC for two directors",
-  "status": "planned",
-  "cost": 350000,
-  "paid": 100000,
-  "due_on": "2027-01-10",
-  "notes": "",
-  "vendor": {
-    "name": "", "contact_name": "", "phone": "", "email": "",
-    "address": "", "gstin": "", "pan": "", "bank_details": ""
-  },
-  "created_by": "...", "creator_name": "...",
-  "created_at": "...", "updated_at": "..."
-}
-```
-
-- `status`: planned, in_progress, done, cancelled.
-- `cost` and `paid` in paise. `paid` from 0 to `cost`.
-- Required: `work`, `vendor.name`, `cost`.
-
-Endpoints we would call:
-
-- `GET /leads/{id}/outsourcing`: the lead's entries, newest first.
-- `POST /leads/{id}/outsourcing`: add one.
-- `PATCH /outsourcing/{id}`: change one.
-- `DELETE /outsourcing/{id}`: remove one.
-- `GET /outsourcing/vendors`: the firms used before, so their details can be
-  filled in again. A separate vendors table is fine too; then an entry would
-  carry `vendor_id` and we would add vendor create and edit calls.
-
-On the lead object, a number `outsourced` (entries that are not cancelled),
-so the list and the lead page can show an "Outsourced" mark, and a filter
-`GET /leads?outsourced=true`.
-
-Timeline kinds: `outsourcing_added`, `outsourcing_updated`,
-`outsourcing_removed`, with `{ work, vendor, cost }`.
-
-Questions: who may see the cost and the firm's bank details (everyone, or
-admins only)? Should the cost show up in any report?
+- A number on the lead object (for example `outsourced`) and a filter
+  `GET /leads?outsourced=true`, so the leads list can mark outsourced leads.
+  Today only the lead page knows.
+- A list of firms used before, so their details can be filled in again.
 
 
 ## 5. Already known, for completeness

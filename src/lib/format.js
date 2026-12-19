@@ -46,6 +46,9 @@ export function timelineText({ kind, data: d = {} }) {
     case 'quotation_resent': return `${q} sent again to ${(d.to || []).join(', ')}.`
     case 'quotation_accepted': return `${q} accepted by the client.`
     case 'quotation_rejected': return `${q} declined by the client.${d.reason ? ` Reason: ${d.reason}` : ''}`
+    case 'outsourcing_added': return `Outsourced work added: ${d.work} (${d.firm_name}), cost ${money(d.cost)}.`
+    case 'outsourcing_updated': return `Outsourced work changed: ${d.work} (${d.firm_name})${d.changes ? ': ' + Object.keys(d.changes).map((k) => label(k).toLowerCase()).join(', ') : ''}.`
+    case 'outsourcing_removed': return `Outsourced work removed: ${d.work} (${d.firm_name}).`
     case 'escalation_raised': return `Escalated: this lead needs attention${d.assignee ? ` (it is with ${d.assignee})` : ' (nobody is assigned)'}.`
     case 'escalation_resolved': return 'Escalation resolved.'
     default: return label(kind) + '.'
