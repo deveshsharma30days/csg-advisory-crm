@@ -7,7 +7,7 @@ import { buildSeed } from './seed.js'
 import { buildCtx, fromContent, inWords, loadExtras, loadFirm } from '../../quote/model.js'
 import { docPage, emlFile, renderQuotation, subjectLine } from '../../quote/render.js'
 
-const KEY = 'csgcrm.mock.v5'
+const KEY = 'csgcrm.mock.v6'
 const uid = () => crypto.randomUUID()
 const now = () => new Date().toISOString()
 const today = (plus = 0) => new Date(Date.now() + plus * 86400000).toISOString().slice(0, 10)
@@ -167,6 +167,80 @@ const ROLES = [
 // May this user give the role to someone (and so manage people who have it)?
 const canGive = (user, role) => (user.role === 'super_admin' ? true : user.role === 'admin' ? role === 'agent' : false)
 const forbidden = () => fail(403, 'forbidden', 'You may not do this')
+
+// ---- documents asked from a client ----------------------------------------
+const DOC_LIMITS = { max_file_size: 26214400, max_files_per_document: 10, file_types: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'] }
+const liveFiles = (it) => it.files.filter((f) => f.status !== 'pending_upload')
+const itemStatus = (it) => { const f = liveFiles(it); return !f.length ? 'pending' : f.some((x) => x.status === 'uploaded') ? 'uploaded' : f.some((x) => x.status === 'accepted') ? 'accepted' : 'rejected' }
+const reqStatus = (r) => (r.closed_at ? 'closed' : r.expires_at < now() ? 'expired' : r.items.every((i) => !i.required || itemStatus(i) === 'accepted') ? 'complete' : 'open')
+const fileView = (db, f, staff) => ({ id: f.id, file_name: f.file_name, content_type: f.content_type, size: f.size, status: f.status, rejection_reason: f.rejection_reason, uploaded_at: f.uploaded_at, ...(staff ? { reviewer_name: nameOf(db, f.reviewed_by), reviewed_at: f.reviewed_at } : {}) })
+const itemView = (db, it, staff) => ({ id: it.id, name: it.name, note: it.note, required: it.required, status: itemStatus(it), files: liveFiles(it).map((f) => fileView(db, f, staff)) })
+const docView = (db, r) => ({
+  id: r.id, lead_id: r.lead_id, company: db.leads.find((l) => l.id === r.lead_id)?.company || '', code: r.code, link: `${location.origin}/u/${r.code}`,
+  title: r.title, note: r.note, contact_name: r.contact_name, contact_email: r.contact_email, contact_phone: r.contact_phone, status: reqStatus(r),
+  expires_at: r.expires_at, closed_at: r.closed_at, submitted_at: r.submitted_at, creator_name: nameOf(db, r.created_by), created_at: r.created_at, updated_at: r.updated_at,
+  items: r.items.map((it) => itemView(db, it, true)),
+})
+const portalView = (db, r) => ({ company: db.leads.find((l) => l.id === r.lead_id)?.company || '', title: r.title, note: r.note, contact_name: r.contact_name, status: reqStatus(r), expires_at: r.expires_at, submitted_at: r.submitted_at, ...DOC_LIMITS, items: r.items.map((it) => itemView(db, it, false)) })
+const docReq = (db, id) => db.docRequests.find((r) => r.id === id) || notFound()
+const docOfItem = (db, itemId) => db.docRequests.find((r) => r.items.some((i) => i.id === itemId)) || notFound()
+const docOfFile = (db, fileId) => db.docRequests.find((r) => r.items.some((i) => i.files.some((f) => f.id === fileId))) || notFound()
+const docLog = (db, r, actor, kind, more = {}) => db.timeline.push({ id: uid(), lead_id: r.lead_id, kind, actor_id: actor ? actor.id : null, data: { title: r.title, contact_name: r.contact_name, ...more }, created_at: now() })
+const days = (n) => new Date(Date.now() + n * 86400000).toISOString()
+const validDays = (n) => (Number.isInteger(n) && n >= 1 && n <= 90) || invalid({ valid_days: 'must be from 1 to 90' })
+const docItem = (b) => { if (!b.name?.trim()) invalid({ name: 'is required' }); return { id: uid(), name: b.name.trim(), note: (b.note || '').trim(), required: b.required !== false, files: [] } }
+const digits = (v) => String(v || '').replace(/\D/g, '')
+
+// The client's page: no staff sign-in, its own short-lived token.
+function portal(db, method, pathname, body, token) {
+  let m
+  if ((m = pathname.match(/^\/portal\/links\/([^/]+)(\/session)?$/))) {
+    const r = db.docRequests.find((x) => x.code === m[1]) || fail(404, 'link_not_found', 'This link does not exist')
+    const status = reqStatus(r)
+    if (!m[2] && method === 'GET') {
+      const [u, d] = (r.contact_email || '').split('@')
+      return { company: db.leads.find((l) => l.id === r.lead_id)?.company || '', title: r.title, contact_name: r.contact_name, status, expires_at: r.expires_at, email_hint: d ? `${u[0]}••••@${d}` : '', phone_hint: r.contact_phone ? '••••••' + digits(r.contact_phone).slice(-4) : '' }
+    }
+    if (m[2] && method === 'POST') {
+      if (status === 'closed') fail(410, 'link_closed', 'This request has been closed')
+      if (status === 'expired') fail(410, 'link_expired', 'This link has expired')
+      const typed = String(body.identifier || '').trim().toLowerCase()
+      const ok = typed && (typed === (r.contact_email || '').toLowerCase() || (digits(typed).length >= 7 && digits(r.contact_phone).endsWith(digits(typed).slice(-10))))
+      if (!ok) fail(401, 'not_recognised', 'That phone number or email does not match what we have. Please check and try again.')
+      const t = `portal-${uid()}`
+      db.portalSessions[t] = { request_id: r.id, expires_at: new Date(Date.now() + 7200000).toISOString() }
+      return [201, { token: t, expires_at: db.portalSessions[t].expires_at }]
+    }
+  }
+  const s = db.portalSessions[token]
+  const r = s && s.expires_at > now() && db.docRequests.find((x) => x.id === s.request_id)
+  if (!r || ['closed', 'expired'].includes(reqStatus(r))) fail(401, 'portal_sign_in', 'Please confirm who you are again')
+  if (method === 'GET' && pathname === '/portal/request') return portalView(db, r)
+  if (method === 'POST' && pathname === '/portal/submit') { r.submitted_at = now(); docLog(db, r, null, 'documents_submitted'); return portalView(db, r) }
+  if (method === 'POST' && (m = pathname.match(/^\/portal\/items\/([^/]+)\/uploads$/))) {
+    const it = r.items.find((i) => i.id === m[1]) || notFound()
+    const f = {}
+    if (!DOC_LIMITS.file_types.includes(body.content_type)) f.content_type = 'is not an accepted file type'
+    if (!(body.size > 0 && body.size <= DOC_LIMITS.max_file_size)) f.size = 'is too large'
+    if (Object.keys(f).length) invalid(f)
+    if (liveFiles(it).length >= DOC_LIMITS.max_files_per_document) fail(409, 'too_many_files', 'This document already has 10 files')
+    const file = { id: uid(), file_name: body.file_name, content_type: body.content_type, size: body.size, status: 'pending_upload', rejection_reason: '', uploaded_at: null, reviewed_by: null, reviewed_at: null }
+    it.files.push(file)
+    return [201, { file: fileView(db, file, false), upload: { url: 'mock:storage', fields: { key: file.id, 'Content-Type': body.content_type } }, expires_at: new Date(Date.now() + 900000).toISOString() }]
+  }
+  if ((m = pathname.match(/^\/portal\/files\/([^/]+)(\/complete)?$/))) {
+    const it = r.items.find((i) => i.files.some((f) => f.id === m[1])) || notFound()
+    const file = it.files.find((f) => f.id === m[1])
+    if (m[2] && method === 'POST') { file.status = 'uploaded'; file.uploaded_at = now(); docLog(db, r, null, 'document_uploaded', { document: it.name, file_name: file.file_name }); return fileView(db, file, false) }
+    if (!m[2] && method === 'DELETE') {
+      if (file.status === 'accepted') fail(409, 'accepted', 'An accepted file cannot be removed')
+      it.files = it.files.filter((f) => f.id !== file.id)
+      docLog(db, r, null, 'document_removed', { document: it.name, file_name: file.file_name })
+      return undefined
+    }
+  }
+  notFound()
+}
 
 // ---- outsourced work ---------------------------------------------------
 const WORK_TEXT = ['work', 'firm_name', 'contact_person', 'mobile', 'email', 'gstin', 'pan', 'address', 'bank_details', 'notes']
@@ -383,6 +457,70 @@ const routes = [
       assigned++
     }
     return { assigned, unchanged }
+  }],
+  ['GET', '/leads/:id/document-requests', ({ db }, id) => { lead(db, id); return { data: db.docRequests.filter((r) => r.lead_id === id).sort(byNewest).map((r) => docView(db, r)) } }],
+  ['POST', '/leads/:id/document-requests', ({ db, user, body }, id) => {
+    const l = lead(db, id)
+    onlyFields(body, ['title', 'note', 'contact_id', 'valid_days', 'items'])
+    const f = {}
+    if (!body.title?.trim() || body.title.length > 200) f.title = 'is required, up to 200 characters'
+    const c = l.contacts.find((x) => x.id === body.contact_id)
+    if (!c) f.contact_id = 'is not a contact of this lead'
+    if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 30) f.items = 'must hold 1 to 30 documents'
+    if (Object.keys(f).length) invalid(f)
+    validDays(body.valid_days ?? 14)
+    const r = { id: uid(), lead_id: id, code: uid().replace(/-/g, '').slice(0, 10), title: body.title.trim(), note: (body.note || '').trim(), contact_name: c.name, contact_email: c.email, contact_phone: c.phone, expires_at: days(body.valid_days ?? 14), closed_at: null, submitted_at: null, created_by: user.id, created_at: now(), updated_at: now(), items: body.items.map(docItem) }
+    db.docRequests.push(r)
+    docLog(db, r, user, 'document_request_created')
+    return [201, docView(db, r)]
+  }],
+  ['PATCH', '/document-requests/:id', ({ db, user, body }, id) => {
+    const r = docReq(db, id)
+    onlyFields(body, ['title', 'note', 'valid_days', 'closed'])
+    if ('title' in body && !body.title?.trim()) invalid({ title: 'is required' })
+    if ('valid_days' in body) { validDays(body.valid_days); r.expires_at = days(body.valid_days) }
+    if (body.closed === false && r.expires_at < now()) invalid({ valid_days: 'is needed: the link has expired' })
+    if ('title' in body) r.title = body.title.trim()
+    if ('note' in body) r.note = (body.note || '').trim()
+    const was = !!r.closed_at
+    if (body.closed === true) r.closed_at = r.closed_at || now()
+    if (body.closed === false) r.closed_at = null
+    r.updated_at = now()
+    docLog(db, r, user, body.closed === true && !was ? 'document_request_closed' : body.closed === false && was ? 'document_request_reopened' : 'document_request_updated')
+    return docView(db, r)
+  }],
+  ['POST', '/document-requests/:id/items', ({ db, user, body }, id) => {
+    const r = docReq(db, id)
+    onlyFields(body, ['name', 'note', 'required'])
+    if (r.items.length >= 30) invalid({ items: 'at most 30 documents' })
+    const it = docItem(body)
+    r.items.push(it)
+    docLog(db, r, user, 'document_item_added', { document: it.name })
+    return [201, docView(db, r)]
+  }],
+  ['DELETE', '/document-items/:id', ({ db, user }, id) => {
+    const r = docOfItem(db, id)
+    const it = r.items.find((i) => i.id === id)
+    if (liveFiles(it).length) fail(409, 'has_files', 'Files were uploaded for this document')
+    if (r.items.length === 1) fail(409, 'last_document', 'It is the only document')
+    r.items = r.items.filter((i) => i.id !== id)
+    docLog(db, r, user, 'document_item_removed', { document: it.name })
+  }],
+  ['POST', '/document-files/:id/review', ({ db, user, body }, id) => {
+    const r = docOfFile(db, id)
+    const it = r.items.find((i) => i.files.some((f) => f.id === id))
+    const file = it.files.find((f) => f.id === id)
+    if (!['accepted', 'rejected'].includes(body.status)) invalid({ status: 'must be accepted or rejected' })
+    if (body.status === 'rejected' && !body.reason?.trim()) invalid({ reason: 'is required' })
+    Object.assign(file, { status: body.status, rejection_reason: body.status === 'rejected' ? body.reason.trim() : '', reviewed_by: user.id, reviewed_at: now() })
+    docLog(db, r, user, 'document_reviewed', { document: it.name, file_name: file.file_name, status: file.status, reason: file.rejection_reason })
+    return docView(db, r)
+  }],
+  // The demo keeps no file contents: the "download" is a small note.
+  ['GET', '/document-files/:id/download', ({ db }, id) => {
+    const r = docOfFile(db, id)
+    const file = r.items.flatMap((i) => i.files).find((f) => f.id === id)
+    return { url: URL.createObjectURL(new Blob([`Demo: "${file.file_name}" would open here. The demo does not keep uploaded files.`], { type: 'text/plain' })), expires_at: new Date(Date.now() + 300000).toISOString() }
   }],
   ['GET', '/leads/:id/outsourcing', ({ db }, id) => { lead(db, id); return { data: db.outsourcing.filter((o) => o.lead_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at)).map((o) => workView(db, o)), pnl: pnlOf(db, id) } }],
   ['GET', '/leads/:id/pnl', ({ db }, id) => { lead(db, id); return pnlOf(db, id) }],
@@ -711,6 +849,13 @@ export async function handle({ method, path, body, form, token }) {
       db.sessions[t] = u.id
       save(db)
       return { status: 200, data: { token: t, expires_at: new Date(Date.now() + 7 * 86400000).toISOString(), user: sessionUser(u) } }
+    }
+    if (pathname.startsWith('/portal/')) {
+      db.docRequests ||= []; db.portalSessions ||= {}
+      const out = portal(db, method, pathname, body || {}, token)
+      save(db)
+      if (out === undefined) return { status: 204 }
+      return Array.isArray(out) ? { status: out[0], data: out[1] } : { status: 200, data: out }
     }
     const user = db.users.find((u) => u.id === db.sessions[token] && u.active)
     if (!user) fail(401, 'unauthorized', 'Sign in to continue')

@@ -117,7 +117,7 @@ export function buildSeed() {
   const [, admin, agent] = users
   const importId = uid()
   const db = {
-    users, sessions: {}, leads: [], notes: [], tasks: [], timeline: [], quotations: [], emails: [], escalations: [], outsourcing: [],
+    users, sessions: {}, leads: [], notes: [], tasks: [], timeline: [], quotations: [], emails: [], escalations: [], outsourcing: [], docRequests: [], portalSessions: {},
     imports: [{
       id: importId, filename: 'sample-leads.xlsx', total_rows: 16, leads_created: 12, leads_skipped: 0, contacts_created: 16,
       problems: [], created_by: admin.id, created_at: iso(now - 27 * day),

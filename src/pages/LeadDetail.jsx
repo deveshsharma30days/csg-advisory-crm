@@ -144,7 +144,7 @@ export default function LeadDetail() {
               {timeline.data?.data.map((t) => (
                 <li key={t.id}>
                   <p>{timelineText(t)}</p>
-                  <span className="muted small">{t.actor_name} · {fmtDateTime(t.created_at)}</span>
+                  <span className="muted small">{t.actor_name || (t.data?.contact_name ? `${t.data.contact_name} (client)` : 'Client')} · {fmtDateTime(t.created_at)}</span>
                 </li>
               ))}
             </ol>
@@ -217,7 +217,7 @@ export default function LeadDetail() {
           </section>
         )}
 
-        {tab === 'documents' && <LeadDocuments lead={l} />}
+        {tab === 'documents' && <LeadDocuments lead={l} onChanged={bump} />}
         {tab === 'outsourcing' && <LeadOutsourcing lead={l} list={outsourcing} onChanged={bump} />}
 
         {tab === 'details' && (

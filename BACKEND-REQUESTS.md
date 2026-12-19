@@ -148,54 +148,11 @@ Questions:
 3. Bank details are firm-wide and admin-only. Do we need them per quotation?
 
 
-## 3. New: asking a client for documents
+## 3. Asking a client for documents: done
 
-An agent opens a lead, presses "Ask for documents", types the names of the
-documents needed (free text, any number, editable later), and gets a link.
-The client opens the link, proves who they are with a one-time code sent to
-the phone number or email we already hold, and uploads each document. Files
-go directly to a private S3 bucket. The agent then accepts each file or asks
-for it again with a reason.
-
-The frontend for all of this is built and runs on a stand-in in the browser.
-`src/docs/store.js` holds one function per call below.
-
-For the CRM (signed-in users):
-
-| Call | Purpose |
-| --- | --- |
-| `GET /leads/{id}/document-requests` | Requests of a lead, with their items. |
-| `POST /leads/{id}/document-requests` with `{ title, contact_id, note, expires_in_days, items: [{ name, note, required }] }` | Creates a request. Returns it with `portal_url`. |
-| `PATCH /document-requests/{id}` with `{ title, note, status, items }` | Rename, add or remove items; close or reopen. An item that has a file cannot be removed. |
-| `POST /document-requests/{id}/items/{item_id}/accept` | Marks the file accepted. |
-| `POST /document-requests/{id}/items/{item_id}/reject` with `{ reason }` | Asks for it again. The client sees the reason. |
-| `GET /document-requests/{id}/items/{item_id}/file` | A short-lived S3 download link. |
-
-For the client portal (no CRM account, the link's token identifies the request):
-
-| Call | Purpose |
-| --- | --- |
-| `GET /portal/{token}` | Before sign-in: firm name, request title, company, masked phone and email, open or closed. No document names. |
-| `POST /portal/{token}/code` with `{ value }` | `value` is a phone number or email. If it matches the contact, sends a 6-digit code by SMS or email. Always answer the same way, so the link cannot be used to test numbers. |
-| `POST /portal/{token}/verify` with `{ code }` | Returns a portal session token, valid for about an hour, for this request only. |
-| `GET /portal/{token}/request` | The items with their status. |
-| `POST /portal/{token}/items/{item_id}/upload-url` with `{ file_name, content_type, size }` | A one-time S3 upload link. |
-| `POST /portal/{token}/items/{item_id}/uploaded` | Confirms the upload; the item becomes `uploaded`. |
-
-Item statuses: `pending`, `uploaded`, `accepted`, `rejected`.
-Timeline kinds: `documents_requested`, `document_uploaded`,
-`document_accepted`, `document_rejected`.
-
-Security we are counting on:
-
-- Private bucket, encryption at rest, links that expire in minutes.
-- The token is long and random; the link expires (default 14 days) and can be
-  closed by the agent.
-- Limits on code requests and wrong codes, per token and per network.
-- File limits enforced on the server too: PDF, JPG, PNG, 10 MB (please confirm
-  the limits you want), and a virus scan before the file can be downloaded.
-- An SMS and email provider for the codes.
-- CORS for the portal's address, since clients are not signed in to the CRM.
+Built by the backend (thank you) and in use: the lead page's "Documents" tab
+and the client page at `/u/<code>` follow the "Documents tab and client page"
+guide. The frontend address must serve `/u/<code>` for the links to open.
 
 
 ## 4. Outsourced work on a lead: done

@@ -47,20 +47,23 @@ export const setAuthHandlers = (h) => (handlers = h)
 
 const GENERAL = { code: 'unknown', message: 'Something went wrong. Please try again.' }
 
-async function send(method, path, { body, form, blob } = {}) {
+// token: use this one instead of the staff sign-in (the client page has its
+// own). quiet: a failure does not touch the staff session.
+async function send(method, path, { body, form, blob, token, quiet } = {}) {
+  const auth = token === undefined ? getToken() : token
   let status, data, file, requestId
   // The first half is fixed at build time, so a build without the demo does
   // not contain the demo code at all.
   if ((import.meta.env.VITE_API_MODE !== 'http' || import.meta.env.VITE_ALLOW_DEMO === 'true') && isMock) {
     const mock = await import('./mock/server.js')
-    ;({ status, data, blob: file } = await mock.handle({ method, path, body, form, token: getToken() }))
+    ;({ status, data, blob: file } = await mock.handle({ method, path, body, form, token: auth }))
   } else {
     let res
     try {
       res = await fetch(BASE + path, {
         method,
         headers: {
-          ...(getToken() ? { Authorization: 'Bearer ' + getToken() } : {}),
+          ...(auth ? { Authorization: 'Bearer ' + auth } : {}),
           ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         },
         body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
@@ -79,6 +82,7 @@ async function send(method, path, { body, form, blob } = {}) {
   if (status >= 200 && status < 300) return blob ? file : data
   const error = { ...(data?.error ?? (data?.code ? data : GENERAL)), status }
   if (requestId) console.error(`API ${method} ${path} failed: ${status} ${error.code}, X-Request-ID ${requestId}`)
+  if (quiet) throw error
   if (status === 401 && path !== '/auth/login') handlers.onSignedOut()
   if (error.code === 'password_change_required') handlers.onPasswordChange()
   // The user's own role may have changed: the app loads it again.
@@ -87,6 +91,8 @@ async function send(method, path, { body, form, blob } = {}) {
 }
 
 export const api = (method, path, body) => send(method, path, { body })
+// For the client's upload page: no staff session involved.
+export const portalApi = (method, path, body, token = null) => send(method, path, { body, token, quiet: true })
 export const apiBlob = (path) => send('GET', path, { blob: true })
 export const apiUpload = (path, form) => send('POST', path, { form })
 

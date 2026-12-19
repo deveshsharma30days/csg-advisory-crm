@@ -46,6 +46,16 @@ export function timelineText({ kind, data: d = {} }) {
     case 'quotation_resent': return `${q} sent again to ${(d.to || []).join(', ')}.`
     case 'quotation_accepted': return `${q} accepted by the client.`
     case 'quotation_rejected': return `${q} declined by the client.${d.reason ? ` Reason: ${d.reason}` : ''}`
+    case 'document_request_created': return `Documents asked from ${d.contact_name}: ${d.title}.`
+    case 'document_request_updated': return `Document request changed: ${d.title}.`
+    case 'document_request_closed': return `Document request closed: ${d.title}.`
+    case 'document_request_reopened': return `Document request reopened: ${d.title}.`
+    case 'document_item_added': return `Document added to “${d.title}”${d.document ? `: ${d.document}` : ''}.`
+    case 'document_item_removed': return `Document removed from “${d.title}”${d.document ? `: ${d.document}` : ''}.`
+    case 'document_uploaded': return `Uploaded ${d.file_name} for “${d.document}” (${d.title}).`
+    case 'document_removed': return `Removed ${d.file_name} from “${d.document}” (${d.title}).`
+    case 'document_reviewed': return `${d.status === 'accepted' ? 'Accepted' : 'Rejected'} ${d.file_name} for “${d.document}”${d.reason ? `: ${d.reason}` : ''}.`
+    case 'documents_submitted': return `The client says all documents for “${d.title}” are uploaded.`
     case 'outsourcing_added': return `Outsourced work added: ${d.work} (${d.firm_name}), cost ${money(d.cost)}.`
     case 'outsourcing_updated': return `Outsourced work changed: ${d.work} (${d.firm_name})${d.changes ? ': ' + Object.keys(d.changes).map((k) => label(k).toLowerCase()).join(', ') : ''}.`
     case 'outsourcing_removed': return `Outsourced work removed: ${d.work} (${d.firm_name}).`

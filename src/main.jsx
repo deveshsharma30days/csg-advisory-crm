@@ -44,7 +44,7 @@ createRoot(document.getElementById('root')).render(
         <Routes>
           <Route path="/login" element={<Login />} />
           {/* The client's own page: reached by link, no CRM account */}
-          <Route path="/portal/:token" element={<Portal />} />
+          <Route path="/u/:code" element={<Portal />} />
           <Route path="/change-password" element={<Protected allowTemp><ChangePassword /></Protected>} />
           <Route element={<Protected><Layout /></Protected>}>
             <Route path="/" element={<Dashboard />} />

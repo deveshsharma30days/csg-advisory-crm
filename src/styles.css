@@ -665,3 +665,16 @@ tr.osrc-detail td { background: #fafbfc; }
 tr.osrc-detail .osrc-vendor { margin: 0; padding-top: 0; border-top: 0; }
 .tile.loss strong, .tile.loss span { color: #b91c1c; }
 .osrc-hint { margin: 8px 0 0; }
+
+/* ---- Documents: files per document, and the client page ---- */
+.docfile { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; padding: 4px 0; }
+.docfile + .docfile { border-top: 1px dashed var(--line); }
+.portal-docs li { flex-direction: column; align-items: stretch; gap: 8px; }
+.portal-doc-top { display: flex; justify-content: space-between; gap: 14px; align-items: center; }
+.portal-need { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #eef0f3; color: #5b6170; }
+.portal-need.req { background: #fee2e2; color: #b91c1c; }
+.portal-file { display: flex; justify-content: space-between; gap: 10px; align-items: center; background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+.portal-file > div { min-width: 0; flex: 1; }
+.portal-file-name { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.ok-text { color: #166534; font-weight: 600; }
+@media (max-width: 760px) { .portal-doc-top { flex-direction: column; align-items: stretch; } .docfile { flex-direction: column; } }
