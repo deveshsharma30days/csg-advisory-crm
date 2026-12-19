@@ -1,34 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { portalApi } from '../api/client.js'
+import { portalApi, portalUpload } from '../api/client.js'
 import { ErrorBox } from '../components/ui.jsx'
 import { fmtDateTime } from '../lib/format.js'
 
 // The page a client opens from the link (/u/<code>). No CRM account: they
 // confirm who they are with their phone number or email, then upload each
-// document straight into file storage. The token lives in sessionStorage only.
+// document, one request per file. The token lives in sessionStorage only.
 const KEY = (code) => `csgcrm.portal.${code}`
 const TYPES = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', tif: 'image/tiff', tiff: 'image/tiff', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', zip: 'application/zip' }
 // Some photos (HEIC) come without a type: work it out from the name.
 const typeOf = (file) => file.type || TYPES[file.name.split('.').pop().toLowerCase()] || 'application/octet-stream'
+// file_types may hold types ("application/pdf", "image/*") or endings (".pdf").
+// A file whose type cannot be told is left for the server to judge.
+function allowed(file, types = []) {
+  if (!types.length) return true
+  const ext = '.' + file.name.split('.').pop().toLowerCase()
+  const type = typeOf(file)
+  if (type === 'application/octet-stream' && !types.some((t) => t.startsWith('.'))) return true
+  return types.some((t) => (t.startsWith('.') ? t.toLowerCase() === ext : t.endsWith('/*') ? type.startsWith(t.slice(0, -1)) : t === type))
+}
 const mb = (n) => Math.round(n / 1048576)
 const size = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB')
-
-// Step b of an upload: the file goes straight to storage, never through the CRM API.
-function sendToStorage(upload, file, type, onProgress) {
-  if (upload.url.startsWith('mock:')) return new Promise((r) => { onProgress(0.5); setTimeout(() => { onProgress(1); r() }, 400) })
-  return new Promise((resolve, reject) => {
-    const form = new FormData()
-    for (const [k, v] of Object.entries(upload.fields)) form.append(k, v)
-    form.append('file', file.type === type ? file : new File([file], file.name, { type }))
-    const x = new XMLHttpRequest()
-    x.open('POST', upload.url)
-    x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total)
-    x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject({ storage: x.status }))
-    x.onerror = () => reject({ storage: 0 })
-    x.send(form)
-  })
-}
 
 // A different link starts from scratch.
 export default function Portal() {
@@ -82,22 +75,13 @@ function Upload({ code }) {
 
   // ---- uploads: three calls per file, at most three files at a time ----------
   const setJob = (id, p) => setJobs((list) => list.map((j) => (j.id === id ? { ...j, ...p } : j)))
-  const uploadOne = async (job, file, again = true) => {
-    const type = typeOf(file)
+  const uploadOne = async (job, file) => {
     try {
-      const r = await call('POST', `/portal/items/${job.itemId}/uploads`, { file_name: file.name, content_type: type, size: file.size })
-      try {
-        await sendToStorage(r.upload, file, type, (p) => setJob(job.id, { progress: p }))
-      } catch (e) {
-        // 403: the upload form ran out (15 minutes). Ask for a new one, once.
-        if (e.storage === 403 && again) return uploadOne(job, file, false)
-        throw { message: 'The upload did not go through. Check your connection and try again.' }
-      }
-      await call('POST', `/portal/files/${r.file.id}/complete`)
+      await portalUpload(`/portal/items/${job.itemId}/files`, file, token, (p) => setJob(job.id, { progress: p }))
       setJobs((list) => list.filter((j) => j.id !== job.id))
     } catch (e) {
-      const f = e.fields
-      setJob(job.id, { error: f?.size ? 'This file is too large.' : f?.content_type ? 'This kind of file is not accepted.' : e.code === 'too_many_files' ? 'This document already has the most files allowed.' : e.message || 'The upload failed. Please try again.' })
+      if (e.status === 401) return call('GET', '/portal/request').catch(() => {}) // the session ended: back to the link
+      setJob(job.id, { error: e.fields?.file ? `This file ${e.fields.file}.` : e.message || 'The upload failed. Please try again.' })
     }
   }
   const pump = () => {
@@ -114,6 +98,7 @@ function Upload({ code }) {
       const job = { id: crypto.randomUUID(), itemId: item.id, name: file.name, progress: 0, error: '' }
       if (file.size > req.max_file_size) job.error = `This file is larger than ${mb(req.max_file_size)} MB.`
       else if (file.size === 0) job.error = 'This file is empty.'
+      else if (!allowed(file, req.file_types)) job.error = 'This kind of file is not accepted.'
       else queue.current.push([job, file])
       fresh.push(job)
     }

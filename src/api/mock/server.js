@@ -192,7 +192,7 @@ const docItem = (b) => { if (!b.name?.trim()) invalid({ name: 'is required' }); 
 const digits = (v) => String(v || '').replace(/\D/g, '')
 
 // The client's page: no staff sign-in, its own short-lived token.
-function portal(db, method, pathname, body, token) {
+function portal(db, method, pathname, body, token, form) {
   let m
   if ((m = pathname.match(/^\/portal\/links\/([^/]+)(\/session)?$/))) {
     const r = db.docRequests.find((x) => x.code === m[1]) || fail(404, 'link_not_found', 'This link does not exist')
@@ -217,22 +217,22 @@ function portal(db, method, pathname, body, token) {
   if (!r || ['closed', 'expired'].includes(reqStatus(r))) fail(401, 'portal_sign_in', 'Please confirm who you are again')
   if (method === 'GET' && pathname === '/portal/request') return portalView(db, r)
   if (method === 'POST' && pathname === '/portal/submit') { r.submitted_at = now(); docLog(db, r, null, 'documents_submitted'); return portalView(db, r) }
-  if (method === 'POST' && (m = pathname.match(/^\/portal\/items\/([^/]+)\/uploads$/))) {
+  if (method === 'POST' && (m = pathname.match(/^\/portal\/items\/([^/]+)\/files$/))) {
     const it = r.items.find((i) => i.id === m[1]) || notFound()
-    const f = {}
-    if (!DOC_LIMITS.file_types.includes(body.content_type)) f.content_type = 'is not an accepted file type'
-    if (!(body.size > 0 && body.size <= DOC_LIMITS.max_file_size)) f.size = 'is too large'
-    if (Object.keys(f).length) invalid(f)
+    const up = form?.get('file')
+    if (!up || !up.size) invalid({ file: 'is empty' })
+    if (!DOC_LIMITS.file_types.includes(up.type)) invalid({ file: 'is not an accepted type' })
+    if (up.size > DOC_LIMITS.max_file_size) fail(413, 'too_large', 'The file is larger than 25 MB')
     if (liveFiles(it).length >= DOC_LIMITS.max_files_per_document) fail(409, 'too_many_files', 'This document already has 10 files')
-    const file = { id: uid(), file_name: body.file_name, content_type: body.content_type, size: body.size, status: 'pending_upload', rejection_reason: '', uploaded_at: null, reviewed_by: null, reviewed_at: null }
+    const file = { id: uid(), file_name: up.name, content_type: up.type, size: up.size, status: 'uploaded', rejection_reason: '', uploaded_at: now(), reviewed_by: null, reviewed_at: null }
     it.files.push(file)
-    return [201, { file: fileView(db, file, false), upload: { url: 'mock:storage', fields: { key: file.id, 'Content-Type': body.content_type } }, expires_at: new Date(Date.now() + 900000).toISOString() }]
+    docLog(db, r, null, 'document_uploaded', { document: it.name, file_name: file.file_name })
+    return [201, fileView(db, file, false)]
   }
-  if ((m = pathname.match(/^\/portal\/files\/([^/]+)(\/complete)?$/))) {
+  if ((m = pathname.match(/^\/portal\/files\/([^/]+)$/))) {
     const it = r.items.find((i) => i.files.some((f) => f.id === m[1])) || notFound()
     const file = it.files.find((f) => f.id === m[1])
-    if (m[2] && method === 'POST') { file.status = 'uploaded'; file.uploaded_at = now(); docLog(db, r, null, 'document_uploaded', { document: it.name, file_name: file.file_name }); return fileView(db, file, false) }
-    if (!m[2] && method === 'DELETE') {
+    if (method === 'DELETE') {
       if (file.status === 'accepted') fail(409, 'accepted', 'An accepted file cannot be removed')
       it.files = it.files.filter((f) => f.id !== file.id)
       docLog(db, r, null, 'document_removed', { document: it.name, file_name: file.file_name })
@@ -852,7 +852,7 @@ export async function handle({ method, path, body, form, token }) {
     }
     if (pathname.startsWith('/portal/')) {
       db.docRequests ||= []; db.portalSessions ||= {}
-      const out = portal(db, method, pathname, body || {}, token)
+      const out = portal(db, method, pathname, body || {}, token, form)
       save(db)
       if (out === undefined) return { status: 204 }
       return Array.isArray(out) ? { status: out[0], data: out[1] } : { status: 200, data: out }

@@ -93,6 +93,37 @@ async function send(method, path, { body, form, blob, token, quiet } = {}) {
 export const api = (method, path, body) => send(method, path, { body })
 // For the client's upload page: no staff session involved.
 export const portalApi = (method, path, body, token = null) => send(method, path, { body, token, quiet: true })
+// One file from the client's page, as multipart with the field "file".
+// XMLHttpRequest is used because fetch cannot report upload progress.
+export async function portalUpload(path, file, token, onProgress) {
+  if ((import.meta.env.VITE_API_MODE !== 'http' || import.meta.env.VITE_ALLOW_DEMO === 'true') && isMock) {
+    onProgress(0.5)
+    const form = new FormData()
+    form.append('file', file)
+    const mock = await import('./mock/server.js')
+    const { status, data } = await mock.handle({ method: 'POST', path, form, token })
+    onProgress(1)
+    if (status >= 200 && status < 300) return data
+    throw { ...(data?.error ?? GENERAL), status }
+  }
+  return new Promise((resolve, reject) => {
+    const form = new FormData()
+    form.append('file', file)
+    const x = new XMLHttpRequest()
+    x.open('POST', BASE + path)
+    x.setRequestHeader('Authorization', 'Bearer ' + token) // no Content-Type: the browser adds the boundary
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total)
+    x.onload = () => {
+      let data = null
+      try { data = JSON.parse(x.responseText) } catch { /* not JSON */ }
+      if (x.status >= 200 && x.status < 300) return resolve(data)
+      // nginx answers 413 itself, without the API's JSON.
+      reject({ ...(data?.error ?? (data?.code ? data : x.status === 413 ? { code: 'too_large', message: 'This file is too large.' } : GENERAL)), status: x.status })
+    }
+    x.onerror = () => reject({ code: 'network', message: 'The upload did not go through. Check your connection and try again.', status: 0 })
+    x.send(form)
+  })
+}
 export const apiBlob = (path) => send('GET', path, { blob: true })
 export const apiUpload = (path, form) => send('POST', path, { form })
 
