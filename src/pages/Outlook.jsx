@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client.js'
+import Mailbox from '../components/Mailbox.jsx'
 import { ErrorBox, Modal } from '../components/ui.jsx'
 import { fmtDateTime } from '../lib/format.js'
 
@@ -12,7 +13,7 @@ const used = new Set()
 const AUTO_KEY = 'csgcrm.outlook.auto'
 const AUTO_DELAY = 2000
 
-// Outlook on the web, shown inside the CRM page.
+// Outlook on the web, for the things the CRM's own mailbox does not do.
 const OUTLOOK_WEB = 'https://outlook.office.com/mail/'
 
 export default function Outlook() {
@@ -71,30 +72,30 @@ export default function Outlook() {
   }
   const disconnect = () => (sessionStorage.setItem(AUTO_KEY, '1'), api('DELETE', '/outlook')).then(() => api('GET', '/outlook')).then((s) => { setState(s); setConfirm(false) }).catch(setError)
 
+  const live = !busy && !!state?.configured && !!state.connected
   return (
-    <div className="narrow">
+    <div className={live ? '' : 'narrow'}>
       <header className="page-head">
         <div>
           <h1>My Outlook</h1>
-          <p className="crumbs">Quotations are sent from your own mailbox. Connect it once.</p>
+          <p className="crumbs">{live ? <>Your mailbox <strong>{state.mailbox}</strong>, read and answered from the CRM.</> : 'Quotations are sent from your own mailbox. Connect it once.'}</p>
         </div>
+        {live && (
+          <div className="head-actions">
+            <a className="btn" href={OUTLOOK_WEB} target="_blank" rel="noopener noreferrer">Open Outlook in a new window</a>
+            <button className="btn" onClick={() => setConfirm(true)}>Disconnect</button>
+          </div>
+        )}
       </header>
       <ErrorBox error={error} />
-      <section className="card">
+      {live && <Mailbox mailbox={state.mailbox} onDisconnected={() => api('GET', '/outlook').then(setState, setError)} />}
+      {!live && <section className="card">
         {busy && <p className="muted">Working…</p>}
         {!busy && !state && !error && <p className="muted">Loading…</p>}
         {!busy && state && !state.configured && (
           <>
             <h2>Outlook is not set up on the server</h2>
             <p>The backend team still has to connect the CRM to Microsoft. Until then you can mail quotations from “Send to client”: copy and paste into Outlook, or download an Outlook file, and send it yourself.</p>
-          </>
-        )}
-        {!busy && state?.configured && state.connected && (
-          <>
-            <h2>Connected</h2>
-            <p>Mailbox <strong>{state.mailbox}</strong>, connected {fmtDateTime(state.connected_at)}.</p>
-            <p className="muted gap-b">On a quotation, “Send to client” → “Send now” sends it from this mailbox, exactly as it looks on screen. “Put a draft in my Outlook instead” leaves it as a draft: you press Send in Outlook, and the CRM notices by itself.</p>
-            <button className="btn" onClick={() => setConfirm(true)}>Disconnect</button>
           </>
         )}
         {!busy && state?.configured && !state.connected && (
@@ -113,17 +114,15 @@ export default function Outlook() {
             )}
           </>
         )}
-      </section>
-      <section className="card">
-        <div className="card-head">
-          <h2>Outlook</h2>
-          <a className="btn btn-sm" href={OUTLOOK_WEB} target="_blank" rel="noopener noreferrer">Open Outlook in a new window</a>
-        </div>
-        <p className="muted">Outlook opens in its own window: Microsoft does not allow it to be shown inside another site. Emails sent from the CRM can be read again here, under each lead’s Emails tab.</p>
-      </section>
+      </section>}
+      {!live && state?.configured && (
+        <section className="card">
+          <p className="muted">Once connected, your mailbox appears on this page: you read, answer and write emails here, and quotations go out from “Send to client”.</p>
+        </section>
+      )}
       {confirm && (
         <Modal title="Disconnect Outlook?" onClose={() => setConfirm(false)} footer={<><button className="btn" onClick={() => setConfirm(false)}>Cancel</button><button className="btn btn-danger" onClick={disconnect}>Disconnect</button></>}>
-          <p>Drafts stay in Outlook, but the CRM will no longer notice when they are sent.</p>
+          <p>Your mail stays in Outlook, but the CRM can no longer show it, send from it or notice when a draft is sent. Connected since {fmtDateTime(state?.connected_at)}.</p>
         </Modal>
       )}
     </div>

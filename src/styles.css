@@ -686,3 +686,60 @@ tr.osrc-detail .osrc-vendor { margin: 0; padding-top: 0; border-top: 0; }
 .byhand { border-top: 1px solid var(--line); padding-top: 10px; }
 .byhand > summary { cursor: pointer; font-weight: 600; color: var(--text); margin-bottom: 8px; }
 .mail-frame { display: block; width: 100%; height: 62vh; border: 1px solid var(--line); border-radius: 10px; background: #f3f4f6; }
+
+/* ---- the CRM's own mailbox ---- */
+.head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.mailbox { display: grid; grid-template-columns: 180px minmax(260px, 340px) minmax(0, 1fr); height: calc(100vh - 170px); min-height: 460px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.mb-folders { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-right: 1px solid var(--line); background: var(--bg); min-width: 0; }
+.mb-folders nav { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow-y: auto; }
+.mb-folder { display: flex; justify-content: space-between; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; font: inherit; color: var(--text); cursor: pointer; text-align: left; }
+.mb-folder:hover { background: var(--surface); }
+.mb-folder.on { background: var(--surface); color: var(--ink); font-weight: 600; }
+.mb-folder b { font-size: 11px; color: var(--ink); }
+.mb-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; }
+.mb-list { display: flex; flex-direction: column; border-right: 1px solid var(--line); min-width: 0; min-height: 0; }
+.mb-search { display: flex; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); }
+.mb-search input { flex: 1; min-width: 0; height: 30px; border: 0; background: var(--bg); border-radius: 8px; padding: 0 10px; font: inherit; color: var(--ink); }
+.mb-rows { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+.mb-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.mb-row:hover { background: var(--bg); }
+.mb-row.on { background: var(--bg); border-left-color: var(--ink); }
+.mb-row.unread .mb-from, .mb-row.unread .mb-subject { font-weight: 700; color: var(--ink); }
+.mb-row.unread { border-left-color: #4a80f0; }
+.mb-from, .mb-subject, .mb-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-when { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.mb-subject, .mb-preview, .mb-lead { grid-column: 1 / -1; }
+.mb-subject i { font-style: normal; }
+.mb-preview { color: var(--muted); font-size: 12px; }
+.mb-lead { justify-self: start; margin-top: 3px; padding: 1px 7px; border-radius: 8px; background: var(--bg); font-size: 11px; color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-row.on .mb-lead, .mb-row:hover .mb-lead { background: var(--surface); }
+.mb-more { margin: 10px auto; }
+.mb-read { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.mb-head { padding: 14px 18px 10px; border-bottom: 1px solid var(--line); }
+.mb-head h2 { margin: 0 0 8px; overflow-wrap: anywhere; }
+.mb-meta { margin: 0 0 10px; display: grid; gap: 2px; font-size: 12.5px; }
+.mb-meta div { display: grid; grid-template-columns: 64px minmax(0, 1fr); }
+.mb-meta dt { color: var(--muted); }
+.mb-meta dd { margin: 0; overflow-wrap: anywhere; }
+.mb-actions, .mb-files { display: flex; gap: 6px; flex-wrap: wrap; }
+.mb-files { margin-top: 8px; }
+.mb-file { display: inline-flex; flex-direction: column; }
+.mb-pics { margin: 10px 0 0; }
+.mb-body { flex: 1; width: 100%; border: 0; background: #fff; min-height: 0; }
+.mb-back { display: none; margin-bottom: 8px; }
+.mailbox .empty, .mailbox .pad { padding: 18px; }
+@media (max-width: 1180px) {
+  .mailbox { grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .mb-folders { grid-column: 1 / -1; flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); }
+  .mb-folders .btn-block { width: auto; flex: none; }
+  .mb-folders nav { flex-direction: row; overflow-x: auto; }
+  .mb-folder { flex: none; }
+  .mb-who { display: none; }
+}
+@media (max-width: 760px) {
+  .mailbox { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 70vh; }
+  .mailbox.reading .mb-list, .mailbox:not(.reading) .mb-read { display: none; }
+  .mb-list { border-right: 0; }
+  .mb-back { display: inline-flex; }
+  .mb-body { min-height: 60vh; }
+}

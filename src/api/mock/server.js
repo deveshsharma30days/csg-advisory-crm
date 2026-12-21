@@ -55,6 +55,35 @@ const escalationView = (db, e) => {
 const mayRead = (db, user, e) => isAdmin(user) || e.raised_by === user.id || db.leads.find((l) => l.id === e.lead_id)?.assigned_to === user.id
 const taskView = (db, t) => ({ ...t, lead_name: db.leads.find((l) => l.id === t.lead_id)?.company || '', assignee_name: nameOf(db, t.assigned_to) })
 const noteView = (db, n) => ({ ...n, author_name: nameOf(db, n.author_id) })
+// ---- the demo mailbox ----
+const MAIL_FOLDERS = [['inbox', 'Inbox'], ['drafts', 'Drafts'], ['sent', 'Sent Items'], ['archive', 'Archive'], ['junk', 'Junk Email'], ['deleted', 'Deleted Items']]
+const previewOf = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&\w+;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)
+function mailOf(db, user) {
+  if (!db.outlook?.[user.id]) fail(409, 'outlook_not_connected', 'Connect your Outlook first')
+  db.mail ||= {}
+  if (db.mail[user.id]) return db.mail[user.id]
+  const ago = (h) => new Date(Date.now() - h * 3600000).toISOString()
+  const me = { name: user.name, email: user.email }
+  const cs = db.leads.slice(0, 4).map((l) => ({ name: l.contacts[0].name, email: l.contacts[0].email || 'client@example.com', company: l.company }))
+  const mk = (i, folder, from, to, hours, subject, html, more = {}) => ({ id: `demo-mail-${i}`, conversation_id: `demo-conv-${i}`, folder, subject, from, to, cc: [], received_at: folder === 'sent' || folder === 'drafts' ? null : ago(hours), sent_at: ago(hours), is_read: folder !== 'inbox' || i > 3, html, preview: previewOf(html), ...more })
+  const c = (n) => ({ name: cs[n].name, email: cs[n].email })
+  return (db.mail[user.id] = [
+    mk(1, 'inbox', c(0), [me], 1, 'Re: Compliance quotation', `<p>Dear ${user.name},</p><p>Thank you for the quotation for ${cs[0].company}. Could you confirm whether the fee includes the DSC for both directors?</p><p>Regards,<br>${cs[0].name}</p>`),
+    mk(2, 'inbox', c(1), [me], 5, 'Documents for the annual filing', `<p>Hello,</p><p>Please find the board resolution and the PAN copies attached. Tell me if anything else is needed.</p><p>${cs[1].name}</p>`, { has_attachments: true, attachments: [{ id: 'a1', name: 'Board_resolution.pdf', content_type: 'application/pdf', size: 184320 }, { id: 'a2', name: 'PAN_copies.zip', content_type: 'application/zip', size: 2411724 }] }),
+    mk(3, 'inbox', { name: 'MCA Updates', email: 'newsletter@example.org' }, [me], 20, 'This week in company law', '<p>Three changes to note this week.</p><p><img src="https://example.org/banner.png" alt="Banner" width="560"></p><ul><li>Form filing dates extended</li><li>New LLP rules</li><li>Fee revision</li></ul>'),
+    mk(4, 'inbox', c(2), [me, { name: 'Accounts', email: 'accounts@example.com' }], 30, 'Payment made', `<p>Hi,</p><p>We have paid the advance for ${cs[2].company} today by NEFT. Please share the receipt.</p><p>Thanks,<br>${cs[2].name}</p>`),
+    mk(5, 'inbox', c(3), [me], 52, 'Meeting next week?', `<p>Can we speak on Tuesday about the registered office change?</p><p>${cs[3].name}</p>`),
+    mk(6, 'sent', me, [c(0)], 26, 'Compliance quotation', `<p>Dear ${cs[0].name},</p><p>Please find our quotation for ${cs[0].company}. It is valid for 15 days.</p><p>Regards,<br>${user.name}</p>`),
+    mk(7, 'sent', me, [c(2)], 49, 'Advance invoice', `<p>Dear ${cs[2].name},</p><p>The advance invoice is attached.</p>`, { has_attachments: true, attachments: [{ id: 'a1', name: 'Invoice_advance.pdf', content_type: 'application/pdf', size: 96211 }] }),
+    mk(8, 'drafts', me, [c(3)], 3, 'Registered office change', '<p>Dear client,</p><p>The steps for the change are…</p>'),
+  ])
+}
+function mailView(db, { html, attachments, folder, ...m }) {
+  const emails = [m.from.email, ...m.to.map((t) => t.email)].map((e) => (e || '').toLowerCase())
+  const lead = db.leads.find((l) => l.contacts.some((c) => c.email && emails.includes(c.email.toLowerCase())))
+  return { has_attachments: false, is_draft: folder === 'drafts', ...m, folder, lead_id: lead?.id || null, lead_name: lead?.company || null }
+}
+
 const emailView = (db, { html, ...e }) => ({ file_name: '', template: '', ...e, company: db.leads.find((l) => l.id === e.lead_id)?.company || '', creator_name: nameOf(db, e.created_by) })
 const importView = (db, i) => ({ ...i, creator_name: nameOf(db, i.created_by) })
 
@@ -860,6 +889,59 @@ const routes = [
     return { configured: true, connected: true, mailbox: user.email, connected_at: db.outlook[user.id] }
   }],
   ['DELETE', '/outlook', ({ db, user }) => { if (db.outlook) delete db.outlook[user.id] }],
+
+  // The CRM's own mailbox. The demo makes up a few emails per person, some
+  // from the contacts of real demo leads so the link to a lead can be seen.
+  ['GET', '/outlook/folders', ({ db, user }) => {
+    const box = mailOf(db, user)
+    return { data: MAIL_FOLDERS.map(([id, name]) => ({ id, name, unread: box.filter((m) => m.folder === id && !m.is_read).length, total: box.filter((m) => m.folder === id).length })) }
+  }],
+  ['GET', '/outlook/messages', ({ db, user, query: q }) => {
+    const folder = q.folder || 'inbox'
+    if (!MAIL_FOLDERS.some(([id]) => id === folder)) invalid({ folder: 'is not a folder' })
+    const needle = (q.q || '').toLowerCase()
+    const all = mailOf(db, user).filter((m) => m.folder === folder && (!needle || [m.subject, m.preview, m.from.name, m.from.email, ...m.to.map((t) => t.email)].join(' ').toLowerCase().includes(needle)))
+      .sort((a, b) => (b.received_at || b.sent_at).localeCompare(a.received_at || a.sent_at))
+    const limit = Math.min(50, Math.max(1, Number(q.limit) || 25)), from = Number(q.cursor) || 0
+    return { data: all.slice(from, from + limit).map((m) => mailView(db, m)), next: from + limit < all.length ? String(from + limit) : null }
+  }],
+  ['GET', '/outlook/messages/:id/attachments/:aid', ({ db, user }, id, aid) => {
+    const m = mailOf(db, user).find((x) => x.id === id) || notFound()
+    const a = (m.attachments || []).find((x) => x.id === aid) || notFound()
+    return { blob: new Blob([`Demo attachment: ${a.name}\n`], { type: 'text/plain' }) }
+  }],
+  ['GET', '/outlook/messages/:id', ({ db, user }, id) => {
+    const m = mailOf(db, user).find((x) => x.id === id) || notFound()
+    return { ...mailView(db, m), html: m.html, attachments: m.attachments || [] }
+  }],
+  ['PATCH', '/outlook/messages/:id', ({ db, user, body }, id) => {
+    const m = mailOf(db, user).find((x) => x.id === id) || notFound()
+    if (typeof body.is_read !== 'boolean') invalid({ is_read: 'must be true or false' })
+    m.is_read = body.is_read
+    return mailView(db, m)
+  }],
+  ['POST', '/outlook/messages/:id/reply', ({ db, user, body }, id) => {
+    const box = mailOf(db, user)
+    const m = box.find((x) => x.id === id) || notFound()
+    if (!body.html?.trim()) invalid({ html: 'is required' })
+    const to = [m.from, ...(body.reply_all ? [...m.to, ...(m.cc || [])].filter((p) => p.email !== user.email) : [])]
+    const out = { id: uid(), conversation_id: m.conversation_id, folder: 'sent', subject: /^re:/i.test(m.subject) ? m.subject : 'RE: ' + m.subject, from: { name: user.name, email: user.email }, to, cc: [], received_at: null, sent_at: now(), is_read: true,
+      html: `${body.html}<hr><blockquote><p><b>From:</b> ${m.from.name} &lt;${m.from.email}&gt;</p>${m.html}</blockquote>` }
+    out.preview = previewOf(body.html)
+    box.push(out)
+    return [201, mailView(db, out)]
+  }],
+  ['POST', '/outlook/messages', ({ db, user, body }) => {
+    const f = {}
+    if (!Array.isArray(body.to) || !body.to.length) f.to = 'at least one address is required'
+    if ([...(body.to || []), ...(body.cc || [])].some((a) => !/^\S+@\S+\.\S+$/.test(a))) f.to = 'invalid email address'
+    if (!body.subject?.trim()) f.subject = 'is required'
+    if (!body.html?.trim()) f.html = 'is required'
+    if (Object.keys(f).length) invalid(f)
+    const out = { id: uid(), conversation_id: uid(), folder: 'sent', subject: body.subject.trim(), from: { name: user.name, email: user.email }, to: body.to.map((email) => ({ name: '', email })), cc: (body.cc || []).map((email) => ({ name: '', email })), received_at: null, sent_at: now(), is_read: true, html: body.html, preview: previewOf(body.html) }
+    mailOf(db, user).push(out)
+    return [201, mailView(db, out)]
+  }],
 ].map(([method, path, fn]) => [method, new RegExp('^' + path.replace(/:\w+/g, '([^/]+)') + '$'), fn])
 
 // One request in, one answer out: { status, data } or { status, blob }.
