@@ -72,7 +72,7 @@ export default function Outlook() {
   const disconnect = () => (sessionStorage.setItem(AUTO_KEY, '1'), api('DELETE', '/outlook')).then(() => api('GET', '/outlook')).then((s) => { setState(s); setConfirm(false) }).catch(setError)
 
   return (
-    <div className="narrow outlook-page">
+    <div className="narrow">
       <header className="page-head">
         <div>
           <h1>My Outlook</h1>
@@ -93,7 +93,7 @@ export default function Outlook() {
           <>
             <h2>Connected</h2>
             <p>Mailbox <strong>{state.mailbox}</strong>, connected {fmtDateTime(state.connected_at)}.</p>
-            <p className="muted gap-b">On a quotation, “Send to client” → “Put a draft in my Outlook” places the quotation in this mailbox as a draft. You press Send in Outlook, and the CRM notices by itself.</p>
+            <p className="muted gap-b">On a quotation, “Send to client” → “Send now” sends it from this mailbox, exactly as it looks on screen. “Put a draft in my Outlook instead” leaves it as a draft: you press Send in Outlook, and the CRM notices by itself.</p>
             <button className="btn" onClick={() => setConfirm(true)}>Disconnect</button>
           </>
         )}
@@ -119,8 +119,7 @@ export default function Outlook() {
           <h2>Outlook</h2>
           <a className="btn btn-sm" href={OUTLOOK_WEB} target="_blank" rel="noopener noreferrer">Open Outlook in a new window</a>
         </div>
-        <iframe className="outlook-frame" title="Outlook" src={OUTLOOK_WEB} />
-        <p className="muted small top-gap">If Outlook does not appear in the box above, Microsoft is refusing to be shown inside another site. Use “Open Outlook in a new window” instead.</p>
+        <p className="muted">Outlook opens in its own window: Microsoft does not allow it to be shown inside another site. Emails sent from the CRM can be read again here, under each lead’s Emails tab.</p>
       </section>
       {confirm && (
         <Modal title="Disconnect Outlook?" onClose={() => setConfirm(false)} footer={<><button className="btn" onClick={() => setConfirm(false)}>Cancel</button><button className="btn btn-danger" onClick={disconnect}>Disconnect</button></>}>

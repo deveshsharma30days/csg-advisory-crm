@@ -680,8 +680,6 @@ tr.osrc-detail .osrc-vendor { margin: 0; padding-top: 0; border-top: 0; }
 @media (max-width: 760px) { .portal-doc-top { flex-direction: column; align-items: stretch; } .docfile { flex-direction: column; } }
 
 /* ---- Outlook shown inside the CRM ---- */
-.narrow.outlook-page { max-width: 1200px; }
-.outlook-frame { display: block; width: 100%; height: 70vh; min-height: 420px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .pipeline { overflow-x: auto; } .step + .step::before { min-width: 6px; }
 
 /* ---- Sending from the CRM, and reading a sent email ---- */
