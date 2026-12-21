@@ -5,7 +5,9 @@
 // with its pictures and PDF. In an email being read it shows the lead.
 (function () {
   'use strict'
-  var API = '/api/v1'
+  // The live CRM's API is on its own address (crm-api.…), next to the site
+  // (crm.…). Anywhere else, such as a local copy, it is on the same address.
+  var API = /^crm\./.test(location.hostname) ? 'https://' + location.hostname.replace(/^crm\./, 'crm-api.') + '/api/v1' : '/api/v1'
   var KEY = 'csgcrm.addin.token'
   var app = document.getElementById('app')
   var token = null
