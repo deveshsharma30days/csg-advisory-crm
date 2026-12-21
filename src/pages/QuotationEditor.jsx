@@ -8,6 +8,7 @@ import QuoteForm from '../quote/QuoteForm.jsx'
 import { LOCAL_PRESETS, applyPreset, buildCtx, formErrors, fromContent, getSnaps, loadExtras, loadFirm, saveLocal, saveSnap, toContent } from '../quote/model.js'
 import { TEMPLATES, copyRich, docPage, emlFile, fileName, mailPage, outlookDraft, plainText, printQuotation, renderQuotation, subjectLine, templateOf } from '../quote/render.js'
 
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const addresses = (text) => text.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean)
 // Until the backend keeps a send log, this browser remembers what was sent.
 const logKey = (id) => `csgcrm.quote.sent.${id}`
