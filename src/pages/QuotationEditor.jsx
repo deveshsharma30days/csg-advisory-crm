@@ -228,11 +228,14 @@ export default function QuotationEditor() {
       {modal === 'tpl' && <TemplatePicker form={form} ctx={ctx} onClose={() => setModal('')} onPick={(tpl) => { setForm((f) => ({ ...f, tpl, color: '', color2: '', dark: '' })); setModal(''); say(`${TEMPLATES[tpl].name} template applied to this quotation`) }} />}
       {modal === 'send' && (
         <SendModal q={q} form={form} out={out} pdfName={fileName(form, ctx, 'pdf')} subject={subject} onClose={() => setModal('')}
-          draft={async (to, cc) => {
-            // Our template goes along, so the draft in Outlook is the quotation on screen.
+          draft={async (to, cc, sendNow) => {
+            // Our template goes along, so the email is the quotation on screen:
+            // nothing is copied or pasted by hand. sendNow: the server sends it
+            // from the agent's mailbox at once; otherwise it leaves a draft there.
             await save()
-            const mail = await api('POST', `/quotations/${id}/email`, { method: 'outlook', to, ...(cc.length ? { cc } : {}), ...outlookDraft(form, { ...ctx, subject }) })
-            const entry = { at: new Date().toISOString(), to, cc, how: 'Outlook draft', file: fileName(form, ctx, 'pdf'), template: T.name }
+            const mail = await api('POST', `/quotations/${id}/email`, { method: 'outlook', to, ...(cc.length ? { cc } : {}), ...(sendNow ? { send: true } : {}), ...outlookDraft(form, { ...ctx, subject }) })
+            if (sendNow) leadsChanged()
+            const entry = { at: new Date().toISOString(), to, cc, how: sendNow ? 'Sent from the CRM' : 'Outlook draft', file: fileName(form, ctx, 'pdf'), template: T.name }
             const next = [entry, ...readLog(id)]
             localStorage.setItem(logKey(id), JSON.stringify(next))
             setLog(next)
@@ -308,19 +311,25 @@ function SendModal({ q, form, out, pdfName, subject, record, draft, onClose }) {
   const [draftError, setDraftError] = useState(null)
   const [working, setWorking] = useState(false)
   useEffect(() => { api('GET', '/outlook').then(setOutlook).catch(() => setOutlook({ configured: false, connected: false, failed: true })) }, [])
-  const makeDraft = () => {
-    setWorking(true)
+  const makeDraft = (sendNow) => {
+    setWorking(sendNow ? 'send' : 'draft')
     setDraftError(null)
-    draft(toList, ccList).then(setMade).catch((e) => setDraftError(
-      e.status === 400 ? { message: 'The server does not accept our quotation template for Outlook drafts yet. Use one of the other ways below for now.' }
+    draft(toList, ccList, sendNow).then((m) => setMade({ ...m, sentNow: sendNow })).catch((e) => setDraftError(
+      e.status === 400 ? { message: 'The server cannot send our quotation template through Outlook yet. Use one of the other ways below for now.' }
         : e.fields ? { message: 'This cannot be sent yet: ' + Object.entries(e.fields).map(([k, v]) => `${label(k)} ${v}`).join('; ') } : e,
-    )).finally(() => setWorking(false))
+    )).finally(() => setWorking(''))
   }
   const toList = addresses(to), ccList = addresses(cc)
   const compose = `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(toList.join(';'))}${ccList.length ? `&cc=${encodeURIComponent(ccList.join(';'))}` : ''}&subject=${encodeURIComponent(subject)}`
   return (
     <Modal title="Send to client" onClose={onClose}>
-      {made ? (
+      {made?.sentNow ? (
+        <>
+          <p className="notice ok">Sent to {made.to.join(', ')} from {outlook?.mailbox || 'your mailbox'}, with the quotation as the email and the PDF attached.</p>
+          <p className="gap-b">The CRM has recorded it: you can read the email again under the lead’s Emails tab. A copy is also in your Outlook Sent Items.</p>
+          <div className="choice col"><button className="btn btn-primary" onClick={onClose}>Done</button></div>
+        </>
+      ) : made ? (
         <>
           <p className="notice ok">The draft is in your Outlook{outlook?.mailbox ? ` (${outlook.mailbox})` : ''}, addressed to {made.to.join(', ')}.</p>
           <p className="gap-b">Check it and press <b>Send</b> in Outlook. The CRM notices by itself and marks the quotation as sent; you do not need to record it here.</p>
@@ -330,22 +339,29 @@ function SendModal({ q, form, out, pdfName, subject, record, draft, onClose }) {
           </div>
         </>
       ) : (<>
-      <p className="muted gap-b">You send the quotation from your own mailbox. The CRM then records who it went to and the file name.</p>
+      <p className="muted gap-b">The CRM sends the quotation from your own mailbox, exactly as it looks on screen, and keeps a record of it.</p>
       <Field label="To"><input value={to} onChange={(e) => setTo(e.target.value)} /></Field>
       <Field label="Cc" hint="Several addresses: separate them with commas. At most 10."><input value={cc} onChange={(e) => setCc(e.target.value)} /></Field>
-      <div className="panel-label left">Through your connected Outlook</div>
+      <div className="panel-label left">From the CRM, through your Outlook</div>
       <ErrorBox error={draftError} />
       <div className="choice col gap-b">
-        <button className="btn btn-primary" disabled={!outlook?.connected || !toList.length || working} onClick={makeDraft}>
-          {working ? 'Putting the draft into Outlook…' : 'Put a draft in my Outlook'}
+        <button className="btn btn-primary" disabled={!outlook?.connected || !toList.length || !!working} onClick={() => makeDraft(true)}>
+          {working === 'send' ? 'Sending…' : 'Send now'}
           <small>{!outlook ? 'Checking your Outlook…'
-            : outlook.connected ? `Quotation as the email, PDF attached · ${outlook.mailbox}`
+            : outlook.connected ? `Quotation as the email, PDF attached · from ${outlook.mailbox}`
               : outlook.configured ? 'Your Outlook is not connected yet'
                 : 'Outlook is not set up on the server yet'}</small>
         </button>
+        <button className="btn" disabled={!outlook?.connected || !toList.length || !!working} onClick={() => makeDraft(false)}>
+          {working === 'draft' ? 'Putting the draft into Outlook…' : 'Put a draft in my Outlook instead'}
+          <small>To read it once more in Outlook before it goes</small>
+        </button>
         {outlook && outlook.configured && !outlook.connected && <Link className="btn" to="/outlook">Connect my Outlook</Link>}
       </div>
-      <div className="panel-label left">Or by hand: 1. Put it into an email</div>
+      <details className="byhand" open={outlook ? !outlook.connected : false}>
+      <summary>Other ways, by hand</summary>
+      <p className="muted small gap-b">Only until Outlook is connected. Pasting depends on your Outlook’s own paste setting, which can drop the colours and layout; sending from the CRM does not.</p>
+      <div className="panel-label left">1. Put it into an email</div>
       <div className="choice col">
         <button className="btn" onClick={() => { out.copyMail(); setHow('Copied into Outlook') }}>Copy for email, then paste it into Outlook</button>
         <a className="btn" href={compose} target="_blank" rel="noopener noreferrer">Open a new Outlook email (To and subject filled in)</a>
@@ -355,6 +371,7 @@ function SendModal({ q, form, out, pdfName, subject, record, draft, onClose }) {
       <div className="panel-label left">2. After you have pressed Send in Outlook</div>
       <button className="btn btn-primary btn-block" disabled={!toList.length} onClick={() => record(toList, ccList, how || 'Sent by the agent')}>Record as sent</button>
       <small className="muted">The log keeps the recipients, the date, the template and the PDF’s name. The file itself is not stored on the server yet.</small>
+      </details>
       </>)}
     </Modal>
   )

@@ -4,6 +4,7 @@ import { api, isMock } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { EscalateModal, EscalationItem, ResolveModal } from '../components/Escalations.jsx'
 import LeadDocuments from '../components/LeadDocuments.jsx'
+import LOGO from '../quote/logo.js'
 import LeadOutsourcing from '../components/LeadOutsourcing.jsx'
 import Notes from '../components/Notes.jsx'
 import StageSelect from '../components/StageSelect.jsx'
@@ -22,6 +23,7 @@ export default function LeadDetail() {
   const [params] = useSearchParams()
   const [tab, setTab] = useState(params.get('tab') || 'timeline')
   const [resolve, setResolve] = useState(null)
+  const [mail, setMail] = useState(null) // the email being read
   const [tick, setTick] = useState(0)
   const [error, setError] = useState(null)
   const [modal, setModal] = useState('')
@@ -186,19 +188,20 @@ export default function LeadDetail() {
           <section className="card flush">
             <ErrorBox error={emails.error} />
             <table>
-              <thead><tr><th>Subject</th><th>To</th><th>How</th><th>Status</th><th>Prepared</th><th>Sent</th></tr></thead>
+              <thead><tr><th>Subject</th><th>To</th><th>How</th><th>Status</th><th>Prepared</th><th>Sent</th><th /></tr></thead>
               <tbody>
                 {emails.data?.data.map((e) => (
                   <tr key={e.id}>
                     <td><Link to={`/quotations/${e.quotation_id}`}>{e.subject}</Link><div className="muted small">by {e.creator_name}</div></td>
                     <td>{e.to.join(', ')}{e.cc.length > 0 && <div className="muted small">cc {e.cc.join(', ')}</div>}</td>
-                    <td>{e.method === 'outlook' ? 'Outlook draft' : 'File'}</td>
+                    <td>{e.method === 'outlook' ? 'From the CRM (Outlook)' : 'By hand'}</td>
                     <td><Tag value={e.status === 'missing' || e.status === 'discarded' ? 'superseded' : e.status}>{label(e.status === 'draft' ? 'waiting' : e.status)}</Tag></td>
                     <td>{fmtDateTime(e.created_at)}</td>
                     <td>{fmtDateTime(e.sent_at)}</td>
+                    <td className="row-actions"><button className="btn btn-sm" onClick={() => setMail(e)}>View</button></td>
                   </tr>
                 ))}
-                {emails.data?.data.length === 0 && <tr><td colSpan="6"><Empty>No quotation has been emailed yet.</Empty></td></tr>}
+                {emails.data?.data.length === 0 && <tr><td colSpan="7"><Empty>No quotation has been emailed yet.</Empty></td></tr>}
               </tbody>
             </table>
           </section>
@@ -284,6 +287,7 @@ export default function LeadDetail() {
       </aside>
 
       {modal === 'task' && <TaskModal leadId={id} onClose={() => setModal('')} onSaved={() => { setModal(''); setTab('tasks'); bump() }} />}
+      {mail && <MailView email={mail} onClose={() => setMail(null)} />}
       {modal === 'escalate' && <EscalateModal lead={l} suggestAssign={isAdmin} onClose={() => setModal('')} onSaved={escalationChanged} />}
       {resolve && <ResolveModal escalation={resolve} onClose={() => setResolve(null)} onSaved={escalationChanged} />}
       {modal === 'quote' && (
@@ -306,5 +310,29 @@ export default function LeadDetail() {
         </Modal>
       )}
     </div>
+  )
+}
+
+// Reads an email again, as the client received it, from the CRM's own record.
+function MailView({ email, onClose }) {
+  const content = useLoad(() => api('GET', `/emails/${email.id}/content`), [email.id])
+  const c = content.data
+  return (
+    <Modal wide title={email.subject} onClose={onClose}>
+      <dl className="facts gap-b">
+        <div><dt>To</dt><dd>{email.to.join(', ')}</dd></div>
+        {email.cc.length > 0 && <div><dt>Cc</dt><dd>{email.cc.join(', ')}</dd></div>}
+        <div><dt>By</dt><dd>{email.creator_name}</dd></div>
+        <div><dt>{email.sent_at ? 'Sent' : 'Prepared'}</dt><dd>{fmtDateTime(email.sent_at || email.created_at)}</dd></div>
+      </dl>
+      {!c && !content.error && <p className="muted">Loading…</p>}
+      {content.error && <p className="notice warn">{content.error.status === 404 ? 'The CRM has no copy of this email’s content. It was sent by hand, or before the server started keeping copies.' : content.error.message}</p>}
+      {c && (
+        <>
+          {c.pdf_url && <p className="gap-b"><a className="btn btn-sm" href={c.pdf_url} target="_blank" rel="noopener noreferrer">Open the attached PDF{c.file_name ? ` (${c.file_name})` : ''}</a></p>}
+          <iframe className="mail-frame" title="The email" sandbox="" srcDoc={c.html.split('cid:csglogo@quote').join(LOGO)} />
+        </>
+      )}
+    </Modal>
   )
 }

@@ -7,7 +7,7 @@ import { buildSeed } from './seed.js'
 import { buildCtx, fromContent, inWords, loadExtras, loadFirm } from '../../quote/model.js'
 import { docPage, emlFile, renderQuotation, subjectLine } from '../../quote/render.js'
 
-const KEY = 'csgcrm.mock.v8'
+const KEY = 'csgcrm.mock.v9'
 const uid = () => crypto.randomUUID()
 const now = () => new Date().toISOString()
 const today = (plus = 0) => new Date(Date.now() + plus * 86400000).toISOString().slice(0, 10)
@@ -55,7 +55,7 @@ const escalationView = (db, e) => {
 const mayRead = (db, user, e) => isAdmin(user) || e.raised_by === user.id || db.leads.find((l) => l.id === e.lead_id)?.assigned_to === user.id
 const taskView = (db, t) => ({ ...t, lead_name: db.leads.find((l) => l.id === t.lead_id)?.company || '', assignee_name: nameOf(db, t.assigned_to) })
 const noteView = (db, n) => ({ ...n, author_name: nameOf(db, n.author_id) })
-const emailView = (db, e) => ({ ...e, creator_name: nameOf(db, e.created_by) })
+const emailView = (db, { html, ...e }) => ({ ...e, creator_name: nameOf(db, e.created_by) })
 const importView = (db, i) => ({ ...i, creator_name: nameOf(db, i.created_by) })
 
 function totals(c) {
@@ -800,12 +800,20 @@ const routes = [
     if (q.content.valid_until < today()) f.valid_until = q.status === 'draft' ? 'has passed. Set a new date' : 'has passed. Create a revision'
     if (Object.keys(f).length) invalid(f)
     db.emails.filter((e) => e.quotation_id === id && e.status === 'draft').forEach((e) => (e.status = 'discarded'))
-    const e = { id: uid(), lead_id: q.lead_id, quotation_id: id, created_by: user.id, method: viaOutlook ? 'outlook' : 'file', status: 'draft', to, cc: body.cc || [], subject: body.subject || draw(db, q, q.content).subject, outlook_url: viaOutlook ? 'https://outlook.office.com/mail/drafts' : '', created_at: now(), sent_at: null }
+    const e = { id: uid(), lead_id: q.lead_id, quotation_id: id, created_by: user.id, method: viaOutlook ? 'outlook' : 'file', status: 'draft', to, cc: body.cc || [], subject: body.subject || draw(db, q, q.content).subject, outlook_url: viaOutlook ? 'https://outlook.office.com/mail/drafts' : '', created_at: now(), sent_at: null,
+      ...(viaOutlook && body.html ? { html: body.html, file_name: body.file_name || '' } : {}) }
     db.emails.push(e)
     if (q.status === 'draft') q.status = 'ready'
     q.updated_at = now()
     log(db, q.lead_id, user, 'quotation_email_prepared', { ...quoteData(q), to, method: e.method })
+    // send: true = the server sends it from the agent's mailbox at once.
+    if (viaOutlook && body.send) markSent(db, user, q)
     return [201, emailView(db, e)]
+  }],
+  ['GET', '/emails/:id/content', ({ db }, id) => {
+    const e = db.emails.find((x) => x.id === id) || notFound()
+    if (!e.html) notFound()
+    return { subject: e.subject, to: e.to, cc: e.cc, html: e.html, file_name: e.file_name, pdf_url: '', sent_at: e.sent_at }
   }],
   ['POST', '/quotations/:id/mark-sent', ({ db, user }, id) => {
     const q = quote(db, id)

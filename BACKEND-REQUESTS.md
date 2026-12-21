@@ -94,8 +94,50 @@ POST /quotations/{id}/email
   to `sent`, stays as it is.
 - When these fields are absent, behave as today.
 
-Until B is done the button answers "the server does not accept our template
+Until B is done the button answers "the server cannot send our template
 yet" and agents use copy and paste or the `.eml` file.
+
+**C. Send from the CRM, and keep a copy the CRM can show**
+
+Pasting into Outlook by hand loses the design (it depends on each agent's
+paste setting), and nothing records what the client really received. So
+sending should go through the CRM, and the CRM should hold the record.
+
+1. Sending at once. The same request as in B with one more field:
+
+   ```
+   POST /quotations/{id}/email
+   { "method": "outlook", "send": true, "to": [...], "cc": [...],
+     "subject": "...", "html": "...", "inline_images": [...],
+     "pdf_html": "...", "file_name": "...", "template": "..." }
+   ```
+
+   With `send: true` the server creates the message in the agent's mailbox
+   and sends it straight away (it then sits in their Sent Items). The answer
+   is the email object with `status: "sent"` and `sent_at`; the quotation
+   moves to `sent` and the lead to Quoted, as mark-sent does. This needs the
+   delegated permission `Mail.Send` in the Entra app, next to
+   `Mail.ReadWrite`. Without `send`, it leaves a draft as in B.
+
+2. Keeping the content. For every email made this way, draft or sent, store
+   the `html` and the PDF (S3) with the email record.
+
+3. Reading it in the CRM:
+
+   ```
+   GET /emails/{id}/content
+   → { "subject", "to", "cc", "html", "file_name", "pdf_url", "sent_at" }
+   ```
+
+   `pdf_url` is a short-lived download link. `404` when no content is kept
+   (emails sent by hand, or older ones). The lead page's Emails tab has a
+   "View" button that calls this.
+
+4. Optional, for oversight: `GET /emails?user_id=&lead_id=&from=&to=` for
+   admins, so every email sent through the CRM can be listed in one place.
+
+Who may read an email's content: everyone who can see the lead, or only the
+sender and admins? Please decide; the frontend follows the answer.
 
 
 ## 2. Quotation fields that are missing
