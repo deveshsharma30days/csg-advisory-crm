@@ -365,7 +365,8 @@ function SendModal({ prepare, q, form, out, pdfName, subject, record, draft, onC
       setDraftError({ message: e.fields ? 'This cannot be sent yet: ' + Object.entries(e.fields).map(([k, v]) => `${label(k)} ${v}`).join('; ') : e.message })
     }).finally(() => setWorking(''))
   }
-  const compose = `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(toList.join(';'))}${ccList.length ? `&cc=${encodeURIComponent(ccList.join(';'))}` : ''}&subject=${encodeURIComponent(subject)}`
+  // Straight to the host Outlook really runs on: the old address forwards there and drops the new-email part.
+  const compose = `https://outlook.cloud.microsoft/mail/deeplink/compose?to=${encodeURIComponent(toList.join(';'))}${ccList.length ? `&cc=${encodeURIComponent(ccList.join(';'))}` : ''}&subject=${encodeURIComponent(subject)}`
   return (
     <Modal title="Send to client" onClose={onClose}>
       {made?.sentNow ? (
@@ -405,7 +406,7 @@ function SendModal({ prepare, q, form, out, pdfName, subject, record, draft, onC
       </div>
       {['draft', 'ready'].includes(q.status) && <>
       <div className="panel-label left">With the CSG panel inside Outlook</div>
-      {panel === 'open' && <p className="notice ok">Outlook has opened in another tab with a new email. There, open <b>Apps → CSG CRM</b> and press <b>Put it in this email</b>. The quotation is now under “Waiting to be sent”.</p>}
+      {panel === 'open' && <p className="notice ok">Outlook has opened in another tab with a new email. There, open <b>Apps → CSG CRM</b> and press <b>Put it in this email</b>. If you only see your inbox, press <b>New email</b> first: the panel fills in the client, subject, quotation and PDF. The quotation is now under “Waiting to be sent”.</p>}
       {panel === 'blocked' && <p className="notice warn">The browser blocked the new tab. The quotation is ready: open Outlook yourself, start a new email and open <b>Apps → CSG CRM</b>.</p>}
       <div className="choice col gap-b">
         <button className="btn" disabled={!toList.length || !!working} onClick={openInOutlook}>
