@@ -169,7 +169,42 @@ Still open, small:
 - A list of firms used before, so their details can be filled in again.
 
 
-## 5. Already known, for completeness
+## 5. New lead stage: "ringing"
+
+A stage between `new` and `contacted`, for a client who was called but did
+not pick up. The agent writes the follow-up as a normal note.
+
+- Accept `ringing` in `PUT /leads/{id}/stage` and in `GET /leads?stage=`.
+- Order: new, ringing, contacted, qualified, quoted, won, lost.
+- Sending a quotation moves a `ringing` lead to `quoted`, like `new`.
+
+The frontend already offers it. Until the server knows it, the board leaves
+the column out and choosing it shows "the server does not know this stage".
+
+
+## 6. New: calling a client from the CRM
+
+Wanted: the agent presses "Call" on a lead, their own phone rings, then the
+client is connected. No recording and no transcript; only a log of who
+called whom, when, for how long, and whether it connected.
+
+This needs a telephony provider with click-to-call (for India: Exotel,
+Knowlarity, Ozonetel, MyOperator or similar). Suggested shape:
+
+- `POST /leads/{id}/calls` with `{ contact_id }`: the server asks the
+  provider to ring the agent's phone (from the user's `phone`), then the
+  client. Answers `201` with the call.
+- The provider's webhook updates the call: `status` (ringing, connected,
+  no_answer, busy, failed), `started_at`, `connected_at`, `ended_at`,
+  `duration_seconds`.
+- `GET /leads/{id}/calls`: the log, newest first.
+- Timeline kind `call_made` with `{ contact_name, status, duration_seconds }`.
+- A call that ends as `no_answer` could move a `new` lead to `ringing`.
+
+Recording stays off at the provider.
+
+
+## 7. Already known, for completeness
 
 - The deployed frontend calls the API through its own address
   (`/api/v1` forwarded by Vercel), because `CORS_ORIGINS` does not include

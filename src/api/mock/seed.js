@@ -81,9 +81,9 @@ const companies = [
   // company, entity_type, state, city, sector, contacts, stage, source, days ago
   ['Meridian Spice Trading Private Limited', 'private_limited', 'Kerala', 'Kochi', 'Food & Beverages', ['Arjun Mehta', 'Kavya Mehta'], 'new', 'excel', 0],
   ['Harbourline Technologies Private Limited', 'private_limited', 'Karnataka', 'Bengaluru', 'Information Technology', ['Kelvin Dsouza'], 'new', 'excel', 0],
-  ['Coastline Exports LLP', 'llp', 'Gujarat', 'Surat', 'Textiles', ['Priya Nair', 'Ravi Nair'], 'new', 'excel', 1],
+  ['Coastline Exports LLP', 'llp', 'Gujarat', 'Surat', 'Textiles', ['Priya Nair', 'Ravi Nair'], 'ringing', 'excel', 1],
   ['Northfield Labs (OPC) Private Limited', 'opc', 'Maharashtra', 'Pune', 'Healthcare', ['Oliver Fernandes'], 'new', 'whatsapp', 1],
-  ['Crescent Peak Holdings Private Limited', 'private_limited', 'Delhi', 'New Delhi', 'Financial Services', ['Khalid Ansari'], 'new', 'referral', 2],
+  ['Crescent Peak Holdings Private Limited', 'private_limited', 'Delhi', 'New Delhi', 'Financial Services', ['Khalid Ansari'], 'ringing', 'referral', 2],
   ['Lotus Wellness Studio LLP', 'llp', 'Tamil Nadu', 'Chennai', 'Wellness', ['Meena Raman'], 'new', 'phone', 2],
   ['Falcon Route Logistics Private Limited', 'private_limited', 'Haryana', 'Gurugram', 'Logistics', ['Omar Siddiqui', 'Tara Siddiqui'], 'contacted', 'excel', 3],
   ['Brightwave Media Private Limited', 'private_limited', 'Maharashtra', 'Mumbai', 'Media', ['Farid Khan'], 'contacted', 'referral', 4],
@@ -173,6 +173,13 @@ export function buildSeed() {
       if (done) log(lead.id, at(0.9), agent, 'escalation_resolved', { escalation_id: e.id, assignee: assigned ? assigned.name : null })
     }
     if (stage === 'new') return
+    if (stage === 'ringing') {
+      const n = { id: uid(), lead_id: lead.id, author_id: owner.id, body: 'Called twice, the phone rang but nobody picked up. Follow up tomorrow before noon.', created_at: iso(at(0.5)) }
+      db.notes.push(n)
+      log(lead.id, at(0.5), owner, 'stage_changed', { from: 'new', to: 'ringing' })
+      log(lead.id, at(0.5), owner, 'note_added', { note_id: n.id, body: n.body })
+      return
+    }
     const note = { id: uid(), lead_id: lead.id, author_id: owner.id, body: 'Called the director. Explained the yearly compliances and asked for a convenient time to send the quotation.', created_at: iso(at(0.25)) }
     db.notes.push(note)
     log(lead.id, at(0.25), owner, 'note_added', { note_id: note.id, body: note.body })

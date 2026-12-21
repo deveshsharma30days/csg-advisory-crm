@@ -8,6 +8,9 @@ import { fmtDateTime } from '../lib/format.js'
 // development, so remember which codes were already handed in.
 const used = new Set()
 
+// Outlook on the web, shown inside the CRM page.
+const OUTLOOK_WEB = 'https://outlook.office.com/mail/'
+
 export default function Outlook() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -47,7 +50,7 @@ export default function Outlook() {
   const disconnect = () => api('DELETE', '/outlook').then(() => api('GET', '/outlook')).then((s) => { setState(s); setConfirm(false) }).catch(setError)
 
   return (
-    <div className="narrow">
+    <div className="narrow outlook-page">
       <header className="page-head">
         <div>
           <h1>My Outlook</h1>
@@ -79,6 +82,14 @@ export default function Outlook() {
             <button className="btn btn-primary" onClick={connect}>Connect my Outlook</button>
           </>
         )}
+      </section>
+      <section className="card">
+        <div className="card-head">
+          <h2>Outlook</h2>
+          <a className="btn btn-sm" href={OUTLOOK_WEB} target="_blank" rel="noopener noreferrer">Open Outlook in a new window</a>
+        </div>
+        <iframe className="outlook-frame" title="Outlook" src={OUTLOOK_WEB} />
+        <p className="muted small top-gap">If Outlook does not appear in the box above, Microsoft is refusing to be shown inside another site. Use “Open Outlook in a new window” instead.</p>
       </section>
       {confirm && (
         <Modal title="Disconnect Outlook?" onClose={() => setConfirm(false)} footer={<><button className="btn" onClick={() => setConfirm(false)}>Cancel</button><button className="btn btn-danger" onClick={disconnect}>Disconnect</button></>}>

@@ -42,7 +42,7 @@ const TAG_TONES = {
 }
 export const Tag = ({ value, children }) => <span className={`tag ${TAG_TONES[value] || 'grey'}`}>{children ?? label(value)}</span>
 
-export const STAGE_COLORS = { new: '#ef4444', contacted: '#f59e0b', qualified: '#8b5cf6', quoted: '#3b82f6', won: '#22c55e', lost: '#9ca3af' }
+export const STAGE_COLORS = { new: '#ef4444', ringing: '#06b6d4', contacted: '#f59e0b', qualified: '#8b5cf6', quoted: '#3b82f6', won: '#22c55e', lost: '#9ca3af' }
 export const StageDot = ({ stage }) => <span className="dot" style={{ background: STAGE_COLORS[stage] || '#9ca3af' }} />
 export const Stage = ({ stage }) => (
   <span className="stage-badge"><StageDot stage={stage} />{label(stage)}</span>

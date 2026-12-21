@@ -20,7 +20,7 @@ export function useStageChange(onSaved) {
     if (stage === lead.stage) return
     setError(null)
     if (stage === 'lost') return setAsk(lead)
-    save(lead, stage).catch((e) => onSaved(null, e))
+    save(lead, stage).catch((e) => onSaved(null, stage === 'ringing' && (e.fields?.stage || e.status === 400) ? { message: 'The server does not know the “Ringing” stage yet. The backend team has to add it.' } : e))
   }
 
   const dialog = ask && (

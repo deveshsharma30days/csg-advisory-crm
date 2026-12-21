@@ -7,7 +7,7 @@ import { buildSeed } from './seed.js'
 import { buildCtx, fromContent, inWords, loadExtras, loadFirm } from '../../quote/model.js'
 import { docPage, emlFile, renderQuotation, subjectLine } from '../../quote/render.js'
 
-const KEY = 'csgcrm.mock.v6'
+const KEY = 'csgcrm.mock.v7'
 const uid = () => crypto.randomUUID()
 const now = () => new Date().toISOString()
 const today = (plus = 0) => new Date(Date.now() + plus * 86400000).toISOString().slice(0, 10)
@@ -107,7 +107,7 @@ function draw(db, q, c) {
 // ---- small checks -------------------------------------------------------
 const LEAD_FIELDS = ['company', 'entity_type', 'entity_id', 'incorporated_on', 'email', 'state', 'district', 'city', 'registered_address', 'roc', 'nic_code', 'industry', 'sector', 'paid_up_capital', 'authorized_capital', 'profile_url', 'contacts']
 const NULLABLE = ['incorporated_on', 'paid_up_capital', 'authorized_capital']
-const STAGES = ['new', 'contacted', 'qualified', 'quoted', 'won', 'lost']
+const STAGES = ['new', 'ringing', 'contacted', 'qualified', 'quoted', 'won', 'lost']
 
 function checkContacts(contacts, fields) {
   if (!Array.isArray(contacts) || contacts.length < 1) fields.contacts = 'at least one contact is required'
@@ -293,7 +293,7 @@ function markSent(db, user, q) {
     q.sent_at = now()
     db.quotations.filter((x) => x.number === q.number && x.revision < q.revision && x.status === 'sent').forEach((x) => (x.status = 'superseded'))
     const l = lead(db, q.lead_id)
-    if (['new', 'contacted', 'qualified'].includes(l.stage)) {
+    if (['new', 'ringing', 'contacted', 'qualified'].includes(l.stage)) {
       log(db, l.id, user, 'stage_changed', { from: l.stage, to: 'quoted' })
       l.stage = 'quoted'
     }

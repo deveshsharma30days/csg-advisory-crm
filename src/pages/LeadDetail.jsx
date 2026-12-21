@@ -12,7 +12,7 @@ import TaskModal from '../components/TaskModal.jsx'
 import { Avatar, ContactLines, Empty, ErrorBox, Field, Modal, Pager, SampleChip, StageDot, Tabs, Tag, useLoad } from '../components/ui.jsx'
 import { STAGES, fmtDate, fmtDateTime, label, money, quoteName, timelineText } from '../lib/format.js'
 
-const PIPELINE = STAGES.slice(0, 5)
+const PIPELINE = STAGES.filter((s) => s !== 'lost')
 
 export default function LeadDetail() {
   const { id } = useParams()

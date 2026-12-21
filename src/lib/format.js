@@ -1,4 +1,8 @@
-export const STAGES = ['new', 'contacted', 'qualified', 'quoted', 'won', 'lost']
+// "ringing": the client was called but did not pick up. The follow-up goes in the notes.
+export const STAGES = ['new', 'ringing', 'contacted', 'qualified', 'quoted', 'won', 'lost']
+// A server that does not know a stage yet refuses it (400 or 422). Lists then
+// leave that stage out instead of failing as a whole.
+export const stageUnknown = (e) => e?.status === 400 || e?.status === 422
 export const SOURCES = ['excel', 'phone', 'whatsapp', 'email', 'referral', 'event', 'other']
 export const ENTITY_TYPES = ['private_limited', 'opc', 'llp', 'other']
 export const QUOTE_STATUSES = ['draft', 'ready', 'sent', 'accepted', 'rejected', 'superseded']

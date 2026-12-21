@@ -3,13 +3,13 @@ import { api, isMock } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import TaskList from '../components/TaskList.jsx'
 import { Avatar, Empty, ErrorBox, SampleChip, STAGE_COLORS, Stage, Tag, useLoad } from '../components/ui.jsx'
-import { STAGES, fmtDate, label } from '../lib/format.js'
+import { STAGES, fmtDate, label, stageUnknown } from '../lib/format.js'
 
 export default function Dashboard() {
   const { user } = useAuth()
   const { data, error, reload } = useLoad(async () => {
     const [counts, tasks, mine, latest] = await Promise.all([
-      Promise.all(STAGES.map((s) => api('GET', `/leads?stage=${s}&limit=1`).then((r) => r.total))),
+      Promise.all(STAGES.map((s) => api('GET', `/leads?stage=${s}&limit=1`).then((r) => r.total).catch((e) => (s === 'ringing' && stageUnknown(e) ? 0 : Promise.reject(e))))),
       api('GET', '/tasks?assigned_to=me&status=open&limit=8'),
       api('GET', '/leads?assigned_to=me&stage=new&limit=6'),
       api('GET', '/leads?limit=6'),

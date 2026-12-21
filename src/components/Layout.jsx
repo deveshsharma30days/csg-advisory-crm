@@ -114,7 +114,7 @@ export default function Layout() {
 
         <div className="side-label">Leads by stage</div>
         <Item to="/leads">All leads</Item>
-        {STAGES.map((s) => (
+        {STAGES.filter((s) => !(s === 'ringing' && counts[s] === null)).map((s) => (
           <Item key={s} to={`/leads?view=table&stage=${s}`} count={counts[s]}><StageDot stage={s} />{label(s)}</Item>
         ))}
 

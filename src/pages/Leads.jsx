@@ -6,7 +6,7 @@ import { EscalatedMark } from '../components/Escalations.jsx'
 import Notes from '../components/Notes.jsx'
 import StageSelect, { useStageChange } from '../components/StageSelect.jsx'
 import { Avatar, ContactLines, Empty, ErrorBox, Modal, Pager, SampleChip, Stage, StageDot, Tag, useLoad } from '../components/ui.jsx'
-import { ENTITY_TYPES, SOURCES, STAGES, fmtDate, label } from '../lib/format.js'
+import { ENTITY_TYPES, SOURCES, STAGES, fmtDate, label, stageUnknown } from '../lib/format.js'
 
 const FILTERS = ['q', 'stage', 'source', 'entity_type', 'assigned_to', 'escalated', 'state', 'sector', 'incorporated_from', 'incorporated_to', 'created_from', 'created_to', 'import_id']
 const MORE = ['state', 'sector', 'incorporated_from', 'incorporated_to', 'created_from', 'created_to']
@@ -130,7 +130,7 @@ function Board({ filters, tick, selected, onSelect, onMoved }) {
   const { stage, ...rest } = filters
   const key = JSON.stringify(rest)
   const { data, error } = useLoad(
-    () => Promise.all(STAGES.map((s) => api('GET', '/leads' + qs({ ...forApi(rest), stage: s, limit: 30 })))),
+    () => Promise.all(STAGES.map((s) => api('GET', '/leads' + qs({ ...forApi(rest), stage: s, limit: 30 })).catch((e) => (s === 'ringing' && stageUnknown(e) ? null : Promise.reject(e))))),
     [key, tick],
   )
   const { change, dialog } = useStageChange(onMoved)
@@ -138,11 +138,11 @@ function Board({ filters, tick, selected, onSelect, onMoved }) {
 
   if (error && !data) return <ErrorBox error={error} />
   if (!data) return <p className="muted">Loading…</p>
-  const all = data.flatMap((d) => d.data)
+  const all = data.flatMap((d) => d?.data || [])
 
   return (
     <div className="board">
-      {STAGES.map((s, i) => (
+      {STAGES.map((s, i) => data[i] && (
         <section
           key={s}
           className={`column ${over === s ? 'over' : ''}`}
