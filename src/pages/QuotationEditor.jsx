@@ -249,6 +249,14 @@ export default function QuotationEditor() {
             load()
             return mail
           }}
+          prepare={async (to, cc) => {
+            // Leaves the quotation "waiting to be sent" with a copy of the email
+            // on the server, where the CSG panel inside Outlook picks it up.
+            await save()
+            const mail = await api('POST', `/quotations/${id}/email`, { method: 'file', to, ...(cc.length ? { cc } : {}), ...outlookDraft(form, { ...ctx, subject }) })
+            load()
+            return mail
+          }}
           record={(to, cc, how) => run('send', async () => {
             await save()
             // The same content goes along as for Outlook, so the CRM keeps a copy
@@ -320,7 +328,7 @@ const SEND_ERRORS = {
   outlook_unavailable: (e) => `${e.message} It may have been sent all the same: look in your Outlook Sent Items before sending again.`,
 }
 
-function SendModal({ q, form, out, pdfName, subject, record, draft, onClose }) {
+function SendModal({ prepare, q, form, out, pdfName, subject, record, draft, onClose }) {
   const [to, setTo] = useState(q.email?.to.join(', ') || form.email)
   const [cc, setCc] = useState(q.email?.cc.join(', ') || '')
   const [how, setHow] = useState('')
@@ -343,6 +351,19 @@ function SendModal({ q, form, out, pdfName, subject, record, draft, onClose }) {
     }).finally(() => setWorking(''))
   }
   const toList = addresses(to), ccList = addresses(cc)
+  const [panel, setPanel] = useState('')
+  const openInOutlook = () => {
+    // The tab is opened at the press itself, or the browser blocks it.
+    const tab = window.open('', '_blank')
+    setWorking('panel'); setDraftError(null); setPanel('')
+    prepare(toList, ccList).then(() => {
+      if (tab) tab.location = compose
+      setPanel(tab ? 'open' : 'blocked')
+    }, (e) => {
+      tab?.close()
+      setDraftError({ message: e.fields ? 'This cannot be sent yet: ' + Object.entries(e.fields).map(([k, v]) => `${label(k)} ${v}`).join('; ') : e.message })
+    }).finally(() => setWorking(''))
+  }
   const compose = `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(toList.join(';'))}${ccList.length ? `&cc=${encodeURIComponent(ccList.join(';'))}` : ''}&subject=${encodeURIComponent(subject)}`
   return (
     <Modal title="Send to client" onClose={onClose}>
@@ -381,6 +402,18 @@ function SendModal({ q, form, out, pdfName, subject, record, draft, onClose }) {
         </button>
         {outlook && outlook.configured && !outlook.connected && <Link className="btn" to="/outlook">Connect my Outlook</Link>}
       </div>
+      {['draft', 'ready'].includes(q.status) && <>
+      <div className="panel-label left">With the CSG panel inside Outlook</div>
+      {panel === 'open' && <p className="notice ok">Outlook has opened in another tab with a new email. There, open <b>Apps → CSG CRM</b> and press <b>Put it in this email</b>. The quotation is now under “Waiting to be sent”.</p>}
+      {panel === 'blocked' && <p className="notice warn">The browser blocked the new tab. The quotation is ready: open Outlook yourself, start a new email and open <b>Apps → CSG CRM</b>.</p>}
+      <div className="choice col gap-b">
+        <button className="btn" disabled={!toList.length || !!working} onClick={openInOutlook}>
+          {working === 'panel' ? 'Preparing…' : 'Open in Outlook'}
+          <small>The panel puts the quotation and the PDF into the email, and tells the CRM when it is sent</small>
+        </button>
+        <Link className="small" to="/outlook">Add the CSG panel to your Outlook (once)</Link>
+      </div>
+      </>}
       <details className="byhand" open={outlook ? !outlook.connected : false}>
       <summary>Other ways, by hand</summary>
       <p className="muted small gap-b">A backup for when Outlook cannot be used. Pasting depends on your Outlook’s own paste setting, which can drop the colours and layout; sending from the CRM does not.</p>

@@ -743,3 +743,4 @@ tr.osrc-detail .osrc-vendor { margin: 0; padding-top: 0; border-top: 0; }
   .mb-back { display: inline-flex; }
   .mb-body { min-height: 60vh; }
 }
+ol.steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }

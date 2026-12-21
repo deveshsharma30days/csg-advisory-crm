@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { api } from '../api/client.js'
+import { api, isMock } from '../api/client.js'
 import Mailbox from '../components/Mailbox.jsx'
 import { ErrorBox, Modal } from '../components/ui.jsx'
 import { fmtDateTime } from '../lib/format.js'
@@ -15,6 +15,9 @@ const AUTO_DELAY = 2000
 
 // Outlook on the web, for the things the CRM's own mailbox does not do.
 const OUTLOOK_WEB = 'https://outlook.office.com/mail/'
+// The CRM's own mailbox waits for the server side (BACKEND-MAILBOX.md). Until
+// then it is shown only on the demo, or when the build sets VITE_MAILBOX=true.
+const MAILBOX = isMock || import.meta.env.VITE_MAILBOX === 'true'
 
 export default function Outlook() {
   const [params] = useSearchParams()
@@ -72,7 +75,7 @@ export default function Outlook() {
   }
   const disconnect = () => (sessionStorage.setItem(AUTO_KEY, '1'), api('DELETE', '/outlook')).then(() => api('GET', '/outlook')).then((s) => { setState(s); setConfirm(false) }).catch(setError)
 
-  const live = !busy && !!state?.configured && !!state.connected
+  const live = MAILBOX && !busy && !!state?.configured && !!state.connected
   return (
     <div className={live ? '' : 'narrow'}>
       <header className="page-head">
@@ -98,6 +101,14 @@ export default function Outlook() {
             <p>The backend team still has to connect the CRM to Microsoft. Until then you can mail quotations from “Send to client”: copy and paste into Outlook, or download an Outlook file, and send it yourself.</p>
           </>
         )}
+        {!busy && state?.configured && state.connected && (
+          <>
+            <h2>Connected</h2>
+            <p>Mailbox <strong>{state.mailbox}</strong>, connected {fmtDateTime(state.connected_at)}.</p>
+            <p className="muted gap-b">On a quotation, “Send to client” → “Send now” sends it from this mailbox, exactly as it looks on screen.</p>
+            <button className="btn" onClick={() => setConfirm(true)}>Disconnect</button>
+          </>
+        )}
         {!busy && state?.configured && !state.connected && (
           <>
             <h2>Not connected</h2>
@@ -115,16 +126,36 @@ export default function Outlook() {
           </>
         )}
       </section>}
-      {!live && state?.configured && (
-        <section className="card">
-          <p className="muted">Once connected, your mailbox appears on this page: you read, answer and write emails here, and quotations go out from “Send to client”.</p>
-        </section>
-      )}
+      <AddinCard />
       {confirm && (
         <Modal title="Disconnect Outlook?" onClose={() => setConfirm(false)} footer={<><button className="btn" onClick={() => setConfirm(false)}>Cancel</button><button className="btn btn-danger" onClick={disconnect}>Disconnect</button></>}>
           <p>Your mail stays in Outlook, but the CRM can no longer show it, send from it or notice when a draft is sent. Connected since {fmtDateTime(state?.connected_at)}.</p>
         </Modal>
       )}
     </div>
+  )
+}
+
+// The CSG panel inside Outlook: it needs nothing set up on the server, only
+// adding once in each person's Outlook.
+const MANIFEST = `${window.location.origin}/outlook-addin/manifest.xml`
+function AddinCard() {
+  const [copied, setCopied] = useState(false)
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>CSG panel inside Outlook</h2>
+        <a className="btn btn-sm" href={OUTLOOK_WEB} target="_blank" rel="noopener noreferrer">Open Outlook in a new window</a>
+      </div>
+      <p className="gap-b">A small CSG panel that sits inside Outlook. It puts a quotation into the email you are writing, exactly as it looks in the CRM, with the PDF attached, and tells the CRM when it has gone. It also shows which lead an email belongs to.</p>
+      <p className="panel-label left">Add it once</p>
+      <ol className="steps">
+        <li>Download the add-in file: <a href="/outlook-addin/manifest.xml" download="csg-crm-outlook.xml">csg-crm-outlook.xml</a> <button className="btn btn-sm" onClick={() => navigator.clipboard.writeText(MANIFEST).then(() => setCopied(true))}>{copied ? 'Link copied' : 'Copy its link'}</button></li>
+        <li>Open <a href="https://aka.ms/olksideload" target="_blank" rel="noopener noreferrer">aka.ms/olksideload</a>. Outlook opens with “Add-ins for Outlook”.</li>
+        <li>Choose <b>My add-ins</b> → <b>Custom Addins</b> → <b>Add a custom add-in</b> → <b>Add from File</b>, pick the file and confirm.</li>
+        <li>In a new email, open the <b>Apps</b> button and choose <b>CSG CRM</b>. Sign in with your CRM email and password the first time.</li>
+      </ol>
+      <p className="muted small">Your Microsoft 365 administrator can instead add it for everyone at once, under Integrated apps, with the same file.</p>
+    </section>
   )
 }
