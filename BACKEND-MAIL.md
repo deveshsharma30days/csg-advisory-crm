@@ -1,5 +1,15 @@
 # For the backend: sending quotations through the CRM (Outlook)
 
+> **Status, 21 Dec 2026: answered by the backend, and the frontend follows it.**
+> The email endpoint takes our fields and `send: true`; `GET /emails/{id}/content`,
+> `GET /emails/{id}/pdf` and the admin-only `GET /emails` are used by the frontend.
+> By-hand sends go as `method: "file"` with the same fields, then `mark-sent`.
+> `/quotations/{id}/sends` is not used. Still waiting: Outlook set up on the server.
+>
+> One thing to confirm: on `GET /emails` the frontend sends `from` and `to` as
+> RFC 3339 times (start and end of the chosen days), like every other time in the
+> API. Say so if you expect plain dates instead.
+
 Date: 21 Dec 2026. From the frontend.
 
 ## What we want

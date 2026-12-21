@@ -19,6 +19,7 @@ const Portal = lazy(() => import('./pages/Portal.jsx'))
 const Users = lazy(() => import('./pages/admin/Users.jsx'))
 const Defaults = lazy(() => import('./pages/admin/Defaults.jsx'))
 const Settings = lazy(() => import('./pages/admin/Settings.jsx'))
+const Emails = lazy(() => import('./pages/admin/Emails.jsx'))
 import './styles.css'
 
 // Signed in, and not stuck on a temporary password.
@@ -61,6 +62,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="/admin/users" element={<AdminOnly><Users /></AdminOnly>} />
             <Route path="/admin/defaults" element={<AdminOnly><Defaults /></AdminOnly>} />
             <Route path="/admin/settings" element={<AdminOnly><Settings /></AdminOnly>} />
+            <Route path="/admin/emails" element={<AdminOnly><Emails /></AdminOnly>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

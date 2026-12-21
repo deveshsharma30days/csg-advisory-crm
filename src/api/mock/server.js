@@ -55,7 +55,7 @@ const escalationView = (db, e) => {
 const mayRead = (db, user, e) => isAdmin(user) || e.raised_by === user.id || db.leads.find((l) => l.id === e.lead_id)?.assigned_to === user.id
 const taskView = (db, t) => ({ ...t, lead_name: db.leads.find((l) => l.id === t.lead_id)?.company || '', assignee_name: nameOf(db, t.assigned_to) })
 const noteView = (db, n) => ({ ...n, author_name: nameOf(db, n.author_id) })
-const emailView = (db, { html, ...e }) => ({ ...e, creator_name: nameOf(db, e.created_by) })
+const emailView = (db, { html, ...e }) => ({ file_name: '', template: '', ...e, company: db.leads.find((l) => l.id === e.lead_id)?.company || '', creator_name: nameOf(db, e.created_by) })
 const importView = (db, i) => ({ ...i, creator_name: nameOf(db, i.created_by) })
 
 function totals(c) {
@@ -801,7 +801,7 @@ const routes = [
     if (Object.keys(f).length) invalid(f)
     db.emails.filter((e) => e.quotation_id === id && e.status === 'draft').forEach((e) => (e.status = 'discarded'))
     const e = { id: uid(), lead_id: q.lead_id, quotation_id: id, created_by: user.id, method: viaOutlook ? 'outlook' : 'file', status: 'draft', to, cc: body.cc || [], subject: body.subject || draw(db, q, q.content).subject, outlook_url: viaOutlook ? 'https://outlook.office.com/mail/drafts' : '', created_at: now(), sent_at: null,
-      ...(viaOutlook && body.html ? { html: body.html, file_name: body.file_name || '' } : {}) }
+      ...(body.html ? { html: body.html.split('cid:csglogo@quote').join((body.inline_images || []).map((i) => `data:${i.content_type};base64,${i.data}`)[0] || ''), file_name: body.file_name || '', template: body.template || '' } : {}) }
     db.emails.push(e)
     if (q.status === 'draft') q.status = 'ready'
     q.updated_at = now()
@@ -813,7 +813,21 @@ const routes = [
   ['GET', '/emails/:id/content', ({ db }, id) => {
     const e = db.emails.find((x) => x.id === id) || notFound()
     if (!e.html) notFound()
-    return { subject: e.subject, to: e.to, cc: e.cc, html: e.html, file_name: e.file_name, pdf_url: '', sent_at: e.sent_at }
+    return { ...emailView(db, e), html: e.html }
+  }],
+  // The demo keeps no PDF: it hands back a one-line stand-in.
+  ['GET', '/emails/:id/pdf', ({ db }, id) => {
+    const e = db.emails.find((x) => x.id === id) || notFound()
+    if (!e.file_name) notFound()
+    const text = 'BT /F1 14 Tf 60 780 Td (Demo: the real server returns the quotation PDF here.) Tj ET'
+    return { blob: new Blob([`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>>>endobj\n4 0 obj<</Length ${text.length}>>stream\n${text}\nendstream endobj\ntrailer<</Root 1 0 R>>\n%%EOF`], { type: 'application/pdf' }) }
+  }],
+  ['GET', '/emails', (ctx) => {
+    admin(ctx)
+    const { db, query: q } = ctx
+    return page(db.emails.filter((e) =>
+      (!q.user_id || e.created_by === q.user_id) && (!q.lead_id || e.lead_id === q.lead_id) && (!q.status || e.status === q.status) &&
+      (!q.from || e.created_at >= q.from) && (!q.to || e.created_at <= q.to)).sort(byNewest).map((e) => emailView(db, e)), q)
   }],
   ['POST', '/quotations/:id/mark-sent', ({ db, user }, id) => {
     const q = quote(db, id)

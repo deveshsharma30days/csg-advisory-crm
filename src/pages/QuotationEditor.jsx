@@ -8,7 +8,6 @@ import QuoteForm from '../quote/QuoteForm.jsx'
 import { LOCAL_PRESETS, applyPreset, buildCtx, formErrors, fromContent, getSnaps, loadExtras, loadFirm, saveLocal, saveSnap, toContent } from '../quote/model.js'
 import { TEMPLATES, copyRich, docPage, emlFile, fileName, mailPage, outlookDraft, plainText, printQuotation, renderQuotation, subjectLine, templateOf } from '../quote/render.js'
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const addresses = (text) => text.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean)
 // Until the backend keeps a send log, this browser remembers what was sent.
 const logKey = (id) => `csgcrm.quote.sent.${id}`
@@ -233,7 +232,15 @@ export default function QuotationEditor() {
             // nothing is copied or pasted by hand. sendNow: the server sends it
             // from the agent's mailbox at once; otherwise it leaves a draft there.
             await save()
-            const mail = await api('POST', `/quotations/${id}/email`, { method: 'outlook', to, ...(cc.length ? { cc } : {}), ...(sendNow ? { send: true } : {}), ...outlookDraft(form, { ...ctx, subject }) })
+            let mail
+            try {
+              mail = await api('POST', `/quotations/${id}/email`, { method: 'outlook', to, ...(cc.length ? { cc } : {}), ...(sendNow ? { send: true } : {}), ...outlookDraft(form, { ...ctx, subject }) })
+            } catch (e) {
+              // A failed send can still leave the quotation ready, with the email
+              // in Drafts: show what the server has now.
+              load()
+              throw e
+            }
             if (sendNow) leadsChanged()
             const entry = { at: new Date().toISOString(), to, cc, how: sendNow ? 'Sent from the CRM' : 'Outlook draft', file: fileName(form, ctx, 'pdf'), template: T.name }
             const next = [entry, ...readLog(id)]
@@ -244,7 +251,9 @@ export default function QuotationEditor() {
           }}
           record={(to, cc, how) => run('send', async () => {
             await save()
-            if (q.status !== 'ready' || !same(email?.to, to) || !same(email?.cc || [], cc)) await api('POST', `/quotations/${id}/email`, { method: 'file', to, ...(cc.length ? { cc } : {}) })
+            // The same content goes along as for Outlook, so the CRM keeps a copy
+            // of what was sent by hand too.
+            await api('POST', `/quotations/${id}/email`, { method: 'file', to, ...(cc.length ? { cc } : {}), ...outlookDraft(form, { ...ctx, subject }) })
             const n = await api('POST', `/quotations/${id}/mark-sent`)
             leadsChanged() // the server moves an early-stage lead to Quoted by itself
             const entry = { at: new Date().toISOString(), to, cc, how, file: fileName(form, ctx, 'pdf'), template: T.name }
@@ -301,6 +310,16 @@ function TemplatePicker({ form, ctx, onPick, onClose }) {
 }
 
 // Sending is done from the agent's own mailbox. The CRM records who it went to.
+// What the server answers when an email cannot go out, in the agent's words.
+const SEND_ERRORS = {
+  outlook_not_configured: () => 'Outlook is not set up on the server yet. Use one of the other ways below for now.',
+  outlook_not_connected: () => 'Your Outlook is not connected, or the connection has ended. Connect it and send again.',
+  being_sent: () => 'An earlier attempt may still be going out. Wait two minutes before trying again, so the client does not get it twice.',
+  already_sent: () => 'This quotation was sent in the meantime. The page now shows it as sent.',
+  outlook_refused: (e) => 'Outlook refused the email: ' + e.message,
+  outlook_unavailable: (e) => `${e.message} It may have been sent all the same: look in your Outlook Sent Items before sending again.`,
+}
+
 function SendModal({ q, form, out, pdfName, subject, record, draft, onClose }) {
   const [to, setTo] = useState(q.email?.to.join(', ') || form.email)
   const [cc, setCc] = useState(q.email?.cc.join(', ') || '')
@@ -314,10 +333,14 @@ function SendModal({ q, form, out, pdfName, subject, record, draft, onClose }) {
   const makeDraft = (sendNow) => {
     setWorking(sendNow ? 'send' : 'draft')
     setDraftError(null)
-    draft(toList, ccList, sendNow).then((m) => setMade({ ...m, sentNow: sendNow })).catch((e) => setDraftError(
-      e.status === 400 ? { message: 'The server cannot send our quotation template through Outlook yet. Use one of the other ways below for now.' }
-        : e.fields ? { message: 'This cannot be sent yet: ' + Object.entries(e.fields).map(([k, v]) => `${label(k)} ${v}`).join('; ') } : e,
-    )).finally(() => setWorking(''))
+    draft(toList, ccList, sendNow).then((m) => setMade({ ...m, sentNow: sendNow })).catch((e) => {
+      if (e.code === 'outlook_not_connected') setOutlook((o) => ({ ...o, configured: true, connected: false }))
+      if (e.code === 'outlook_not_configured') setOutlook((o) => ({ ...o, configured: false, connected: false }))
+      setDraftError({ message: SEND_ERRORS[e.code]?.(e)
+        ?? (e.fields ? 'This cannot be sent yet: ' + Object.entries(e.fields).map(([k, v]) => `${label(k)} ${v}`).join('; ')
+          : e.status === 400 ? 'The server did not accept the quotation. Reload the page and try again.'
+            : e.message) })
+    }).finally(() => setWorking(''))
   }
   const toList = addresses(to), ccList = addresses(cc)
   const compose = `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(toList.join(';'))}${ccList.length ? `&cc=${encodeURIComponent(ccList.join(';'))}` : ''}&subject=${encodeURIComponent(subject)}`
@@ -360,7 +383,7 @@ function SendModal({ q, form, out, pdfName, subject, record, draft, onClose }) {
       </div>
       <details className="byhand" open={outlook ? !outlook.connected : false}>
       <summary>Other ways, by hand</summary>
-      <p className="muted small gap-b">Only until Outlook is connected. Pasting depends on your Outlook’s own paste setting, which can drop the colours and layout; sending from the CRM does not.</p>
+      <p className="muted small gap-b">A backup for when Outlook cannot be used. Pasting depends on your Outlook’s own paste setting, which can drop the colours and layout; sending from the CRM does not.</p>
       <div className="panel-label left">1. Put it into an email</div>
       <div className="choice col">
         <button className="btn" onClick={() => { out.copyMail(); setHow('Copied into Outlook') }}>Copy for email, then paste it into Outlook</button>
@@ -370,7 +393,7 @@ function SendModal({ q, form, out, pdfName, subject, record, draft, onClose }) {
       </div>
       <div className="panel-label left">2. After you have pressed Send in Outlook</div>
       <button className="btn btn-primary btn-block" disabled={!toList.length} onClick={() => record(toList, ccList, how || 'Sent by the agent')}>Record as sent</button>
-      <small className="muted">The log keeps the recipients, the date, the template and the PDF’s name. The file itself is not stored on the server yet.</small>
+      <small className="muted">The CRM keeps the recipients, the date and a copy of the quotation, so it can be read again under the lead’s Emails tab.</small>
       </details>
       </>)}
     </Modal>

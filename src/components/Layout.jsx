@@ -138,6 +138,7 @@ export default function Layout() {
             <Item to="/admin/users">Users</Item>
             <Item to="/admin/defaults">Quotation defaults</Item>
             <Item to="/admin/settings">Quotation settings</Item>
+            <Item to="/admin/emails">Email log</Item>
           </>
         )}
 
