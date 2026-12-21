@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, isMock, saveBlob } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { ErrorBox, Field, Modal, SampleChip, Tag } from '../components/ui.jsx'
-import { fmtDate, fmtDateTime, label, leadsChanged, money } from '../lib/format.js'
+import { arr, fmtDate, fmtDateTime, label, leadsChanged, money } from '../lib/format.js'
 import QuoteForm from '../quote/QuoteForm.jsx'
 import { LOCAL_PRESETS, applyPreset, buildCtx, formErrors, fromContent, getSnaps, loadExtras, loadFirm, saveLocal, saveSnap, toContent } from '../quote/model.js'
 import { TEMPLATES, copyRich, docPage, emlFile, fileName, mailPage, outlookDraft, plainText, printQuotation, renderQuotation, subjectLine, templateOf } from '../quote/render.js'
@@ -166,8 +166,8 @@ export default function QuotationEditor() {
       </header>
 
       <ErrorBox error={error} />
-      {q.status === 'ready' && email?.method === 'outlook' && <p className="notice">A draft for {email.to.join(', ')} is in your Outlook. {email.outlook_url && <a href={email.outlook_url} target="_blank" rel="noopener noreferrer">Open the draft</a>} Press Send there; the CRM notices by itself and marks this quotation as sent.</p>}
-      {q.status === 'ready' && email?.method !== 'outlook' && <p className="notice">Prepared for {email?.to.join(', ')} but not yet recorded as sent. Press “Send to client” to finish, or “Reopen to edit”.</p>}
+      {q.status === 'ready' && email?.method === 'outlook' && <p className="notice">A draft for {arr(email.to).join(', ')} is in your Outlook. {email.outlook_url && <a href={email.outlook_url} target="_blank" rel="noopener noreferrer">Open the draft</a>} Press Send there; the CRM notices by itself and marks this quotation as sent.</p>}
+      {q.status === 'ready' && email?.method !== 'outlook' && <p className="notice">Prepared for {arr(email?.to).join(', ')} but not yet recorded as sent. Press “Send to client” to finish, or “Reopen to edit”.</p>}
       {q.status === 'sent' && <p className="notice">Sent {fmtDateTime(q.sent_at)}. Valid until {fmtDate(q.valid_until)}. Record the client's answer with the buttons above.</p>}
       {q.status === 'accepted' && <p className="notice ok">Accepted {fmtDateTime(q.decided_at)}. The lead's stage does not change by itself: <Link to={`/leads/${q.lead_id}`}>open the lead</Link> to move it to Won.</p>}
       {q.status === 'rejected' && <p className="notice">Declined {fmtDateTime(q.decided_at)}: {q.rejection_reason}</p>}
@@ -217,7 +217,7 @@ export default function QuotationEditor() {
           {log.length > 0 && (
             <div className="card sendlog">
               <h2>Send log (this browser)</h2>
-              {log.map((l, i) => <p key={i} className="small"><strong>{l.file}</strong> · to {l.to.join(', ')}{l.cc.length ? `, cc ${l.cc.join(', ')}` : ''} · {l.how} · {l.template} template · {fmtDateTime(l.at)}</p>)}
+              {log.map((l, i) => <p key={i} className="small"><strong>{l.file}</strong> · to {arr(l.to).join(', ')}{arr(l.cc).length ? `, cc ${arr(l.cc).join(', ')}` : ''} · {l.how} · {l.template} template · {fmtDateTime(l.at)}</p>)}
             </div>
           )}
         </section>
@@ -329,8 +329,8 @@ const SEND_ERRORS = {
 }
 
 function SendModal({ prepare, q, form, out, pdfName, subject, record, draft, onClose }) {
-  const [to, setTo] = useState(q.email?.to.join(', ') || form.email)
-  const [cc, setCc] = useState(q.email?.cc.join(', ') || '')
+  const [to, setTo] = useState(arr(q.email?.to).join(', ') || form.email)
+  const [cc, setCc] = useState(arr(q.email?.cc).join(', ') || '')
   const [how, setHow] = useState('')
   // The agent's own Outlook connection: null while loading.
   const [outlook, setOutlook] = useState(null)
@@ -369,13 +369,13 @@ function SendModal({ prepare, q, form, out, pdfName, subject, record, draft, onC
     <Modal title="Send to client" onClose={onClose}>
       {made?.sentNow ? (
         <>
-          <p className="notice ok">Sent to {made.to.join(', ')} from {outlook?.mailbox || 'your mailbox'}, with the quotation as the email and the PDF attached.</p>
+          <p className="notice ok">Sent to {arr(made.to).join(', ')} from {outlook?.mailbox || 'your mailbox'}, with the quotation as the email and the PDF attached.</p>
           <p className="gap-b">The CRM has recorded it: you can read the email again under the lead’s Emails tab. A copy is also in your Outlook Sent Items.</p>
           <div className="choice col"><button className="btn btn-primary" onClick={onClose}>Done</button></div>
         </>
       ) : made ? (
         <>
-          <p className="notice ok">The draft is in your Outlook{outlook?.mailbox ? ` (${outlook.mailbox})` : ''}, addressed to {made.to.join(', ')}.</p>
+          <p className="notice ok">The draft is in your Outlook{outlook?.mailbox ? ` (${outlook.mailbox})` : ''}, addressed to {arr(made.to).join(', ')}.</p>
           <p className="gap-b">Check it and press <b>Send</b> in Outlook. The CRM notices by itself and marks the quotation as sent; you do not need to record it here.</p>
           <div className="choice col">
             {made.outlook_url && <a className="btn btn-primary" href={made.outlook_url} target="_blank" rel="noopener noreferrer">Open the draft in Outlook</a>}

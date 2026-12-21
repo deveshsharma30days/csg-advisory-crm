@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api, qs } from '../../api/client.js'
 import MailView, { PdfButton } from '../../components/MailView.jsx'
 import { Empty, ErrorBox, Pager, Tag, useLoad } from '../../components/ui.jsx'
-import { fmtDateTime, label } from '../../lib/format.js'
+import { arr, fmtDateTime, label } from '../../lib/format.js'
 
 // A local day as the moment it starts or ends, the way the API takes times.
 const dayStart = (d) => (d ? new Date(d + 'T00:00:00').toISOString() : '')
@@ -51,7 +51,7 @@ export default function Emails() {
               <tr key={e.id}>
                 <td><Link to={`/leads/${e.lead_id}?tab=emails`}>{e.company || 'Open the lead'}</Link></td>
                 <td><Link to={`/quotations/${e.quotation_id}`}>{e.subject}</Link>{e.template && <div className="muted small">{label(e.template)} template</div>}</td>
-                <td>{e.to.join(', ')}{e.cc?.length > 0 && <div className="muted small">cc {e.cc.join(', ')}</div>}</td>
+                <td>{arr(e.to).join(', ')}{arr(e.cc).length > 0 && <div className="muted small">cc {arr(e.cc).join(', ')}</div>}</td>
                 <td>{e.creator_name}</td>
                 <td>{e.method === 'outlook' ? 'From the CRM (Outlook)' : 'By hand'}</td>
                 <td><Tag value={e.status === 'missing' || e.status === 'discarded' ? 'superseded' : e.status}>{label(e.status === 'draft' ? 'waiting' : e.status)}</Tag></td>

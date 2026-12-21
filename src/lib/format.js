@@ -74,3 +74,6 @@ export function timelineText({ kind, data: d = {} }) {
     default: return label(kind) + '.'
   }
 }
+
+// A list from the server that may be left out or null when it is empty.
+export const arr = (v) => (Array.isArray(v) ? v : [])

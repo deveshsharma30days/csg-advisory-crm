@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, apiBlob, saveBlob } from '../api/client.js'
-import { fmtDateTime } from '../lib/format.js'
+import { arr, fmtDateTime } from '../lib/format.js'
 import { Modal, useLoad } from './ui.jsx'
 
 // Saves the PDF that went with an email. The server keeps it; there is no link
@@ -28,8 +28,8 @@ export default function MailView({ email, onClose }) {
   return (
     <Modal wide title={e.subject} onClose={onClose}>
       <dl className="facts gap-b">
-        <div><dt>To</dt><dd>{e.to.join(', ')}</dd></div>
-        {e.cc?.length > 0 && <div><dt>Cc</dt><dd>{e.cc.join(', ')}</dd></div>}
+        <div><dt>To</dt><dd>{arr(e.to).join(', ')}</dd></div>
+        {arr(e.cc).length > 0 && <div><dt>Cc</dt><dd>{arr(e.cc).join(', ')}</dd></div>}
         <div><dt>By</dt><dd>{e.creator_name || email.creator_name}</dd></div>
         <div><dt>{e.sent_at ? 'Sent' : 'Prepared'}</dt><dd>{fmtDateTime(e.sent_at || e.created_at)}</dd></div>
       </dl>

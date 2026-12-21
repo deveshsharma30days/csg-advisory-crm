@@ -36,11 +36,41 @@ function AdminOnly({ children }) {
   return isAdmin ? children : <Navigate to="/" replace />
 }
 
+// After a new version goes live, a screen opened in an old tab asks for a file
+// that no longer exists. Load the page again once, so it gets the new files.
+window.addEventListener('vite:preloadError', (e) => {
+  if (sessionStorage.getItem('csgcrm.reloaded')) return
+  e.preventDefault()
+  sessionStorage.setItem('csgcrm.reloaded', '1')
+  window.location.reload()
+})
+setTimeout(() => sessionStorage.removeItem('csgcrm.reloaded'), 10000)
+
+// A screen that fails shows what went wrong instead of a white page.
+class Crash extends React.Component {
+  state = { error: null }
+  static getDerivedStateFromError(error) { return { error } }
+  render() {
+    const { error } = this.state
+    if (!error) return this.props.children
+    const stale = /dynamically imported module|Importing a module script failed|error loading dynamically/i.test(String(error?.message))
+    return (
+      <div style={{ maxWidth: 560, margin: '80px auto', padding: 24, fontFamily: 'system-ui, sans-serif' }}>
+        <h1 style={{ fontSize: 18 }}>{stale ? 'A new version of the CRM is out' : 'This screen could not be shown'}</h1>
+        <p>{stale ? 'Load the page again to get it.' : 'Loading the page again usually helps. If it comes back, send this line to support:'}</p>
+        {!stale && <pre style={{ whiteSpace: 'pre-wrap', background: '#f4f5f7', padding: 12, borderRadius: 8, fontSize: 12 }}>{String(error?.message || error)}</pre>}
+        <p><button className="btn btn-primary" onClick={() => window.location.reload()}>Load again</button> <a className="btn" href="/">Go to the dashboard</a></p>
+      </div>
+    )
+  }
+}
+
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <AuthProvider>
       <BrowserRouter>
         {/* Each screen is downloaded when it is first opened, so the first page shows quickly */}
+        <Crash>
         <Suspense fallback={<p className="muted" style={{ padding: 24 }}>Loading…</p>}>
         <Routes>
           <Route path="/login" element={<Login />} />
@@ -67,6 +97,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>
+        </Crash>
       </BrowserRouter>
     </AuthProvider>
   </React.StrictMode>,

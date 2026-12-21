@@ -11,7 +11,7 @@ import StageSelect from '../components/StageSelect.jsx'
 import TaskList from '../components/TaskList.jsx'
 import TaskModal from '../components/TaskModal.jsx'
 import { Avatar, ContactLines, Empty, ErrorBox, Field, Modal, Pager, SampleChip, StageDot, Tabs, Tag, useLoad } from '../components/ui.jsx'
-import { fmtDate, fmtDateTime, label, leadsChanged, money, quoteName, stageLabel, stageOf, timelineText } from '../lib/format.js'
+import { arr, fmtDate, fmtDateTime, label, leadsChanged, money, quoteName, stageLabel, stageOf, timelineText } from '../lib/format.js'
 
 
 export default function LeadDetail() {
@@ -193,7 +193,7 @@ export default function LeadDetail() {
                 {emails.data?.data.map((e) => (
                   <tr key={e.id}>
                     <td><Link to={`/quotations/${e.quotation_id}`}>{e.subject}</Link><div className="muted small">by {e.creator_name}</div></td>
-                    <td>{e.to.join(', ')}{e.cc.length > 0 && <div className="muted small">cc {e.cc.join(', ')}</div>}</td>
+                    <td>{arr(e.to).join(', ')}{arr(e.cc).length > 0 && <div className="muted small">cc {arr(e.cc).join(', ')}</div>}</td>
                     <td>{e.method === 'outlook' ? 'From the CRM (Outlook)' : 'By hand'}</td>
                     <td><Tag value={e.status === 'missing' || e.status === 'discarded' ? 'superseded' : e.status}>{label(e.status === 'draft' ? 'waiting' : e.status)}</Tag></td>
                     <td>{fmtDateTime(e.created_at)}</td>
