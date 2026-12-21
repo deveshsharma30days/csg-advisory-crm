@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, isMock, saveBlob } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { ErrorBox, Field, Modal, SampleChip, Tag } from '../components/ui.jsx'
-import { fmtDate, fmtDateTime, label, money } from '../lib/format.js'
+import { fmtDate, fmtDateTime, label, leadsChanged, money } from '../lib/format.js'
 import QuoteForm from '../quote/QuoteForm.jsx'
 import { LOCAL_PRESETS, applyPreset, buildCtx, formErrors, fromContent, getSnaps, loadExtras, loadFirm, saveLocal, saveSnap, toContent } from '../quote/model.js'
 import { TEMPLATES, copyRich, docPage, emlFile, fileName, mailPage, outlookDraft, plainText, printQuotation, renderQuotation, subjectLine, templateOf } from '../quote/render.js'
@@ -243,6 +243,7 @@ export default function QuotationEditor() {
             await save()
             if (q.status !== 'ready' || !same(email?.to, to) || !same(email?.cc || [], cc)) await api('POST', `/quotations/${id}/email`, { method: 'file', to, ...(cc.length ? { cc } : {}) })
             const n = await api('POST', `/quotations/${id}/mark-sent`)
+            leadsChanged() // the server moves an early-stage lead to Quoted by itself
             const entry = { at: new Date().toISOString(), to, cc, how, file: fileName(form, ctx, 'pdf'), template: T.name }
             const next = [entry, ...readLog(id)]
             localStorage.setItem(logKey(id), JSON.stringify(next))

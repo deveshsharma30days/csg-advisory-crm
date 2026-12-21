@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { label } from '../lib/format.js'
+import { label, stageColor, stageLabel, stageOf } from '../lib/format.js'
 
 // Loads data on mount and whenever deps change. Old data stays on screen
 // while a reload runs, so lists do not flicker.
@@ -42,10 +42,9 @@ const TAG_TONES = {
 }
 export const Tag = ({ value, children }) => <span className={`tag ${TAG_TONES[value] || 'grey'}`}>{children ?? label(value)}</span>
 
-export const STAGE_COLORS = { new: '#ef4444', ringing: '#06b6d4', contacted: '#f59e0b', qualified: '#8b5cf6', quoted: '#3b82f6', won: '#22c55e', lost: '#9ca3af' }
-export const StageDot = ({ stage }) => <span className="dot" style={{ background: STAGE_COLORS[stage] || '#9ca3af' }} />
+export const StageDot = ({ stage }) => <span className="dot" style={{ background: stageColor(stage) }} />
 export const Stage = ({ stage }) => (
-  <span className="stage-badge"><StageDot stage={stage} />{label(stage)}</span>
+  <span className={`stage-badge ${stageOf(stage) ? '' : 'muted'}`} title={stageOf(stage)?.description}><StageDot stage={stage} />{stageLabel(stage)}</span>
 )
 
 export function Avatar({ name, size = 26 }) {

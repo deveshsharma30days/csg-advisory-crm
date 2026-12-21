@@ -2,25 +2,27 @@ import { Link } from 'react-router-dom'
 import { api, isMock } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import TaskList from '../components/TaskList.jsx'
-import { Avatar, Empty, ErrorBox, SampleChip, STAGE_COLORS, Stage, Tag, useLoad } from '../components/ui.jsx'
-import { STAGES, fmtDate, label, stageUnknown } from '../lib/format.js'
+import { Avatar, Empty, ErrorBox, SampleChip, Stage, Tag, useLoad } from '../components/ui.jsx'
+import { fmtDate, label } from '../lib/format.js'
 
 export default function Dashboard() {
-  const { user } = useAuth()
+  const { user, stages } = useAuth()
+  const STAGES = stages.map((s) => s.value)
   const { data, error, reload } = useLoad(async () => {
     const [counts, tasks, mine, latest] = await Promise.all([
-      Promise.all(STAGES.map((s) => api('GET', `/leads?stage=${s}&limit=1`).then((r) => r.total).catch((e) => (s === 'ringing' && stageUnknown(e) ? 0 : Promise.reject(e))))),
+      Promise.all(STAGES.map((s) => api('GET', `/leads?stage=${s}&limit=1`).then((r) => r.total))),
       api('GET', '/tasks?assigned_to=me&status=open&limit=8'),
       api('GET', '/leads?assigned_to=me&stage=new&limit=6'),
       api('GET', '/leads?limit=6'),
     ])
     return { counts: Object.fromEntries(STAGES.map((s, i) => [s, counts[i]])), tasks, mine, latest }
-  })
+  }, [STAGES.join()])
 
   if (error && !data) return <ErrorBox error={error} />
   if (!data) return <p className="muted">Loading…</p>
   const total = STAGES.reduce((s, k) => s + data.counts[k], 0)
-  const open = total - data.counts.won - data.counts.lost
+  const n = (v) => data.counts[v] ?? 0
+  const open = total - n('won') - n('lost')
 
   return (
     <>
@@ -37,16 +39,16 @@ export default function Dashboard() {
 
       <section className="tiles">
         <Link to="/leads?view=table" className="tile"><span>Total leads in</span><strong>{total}</strong><small>{open} still open</small></Link>
-        <Link to="/leads?view=table&stage=new" className="tile"><span>New, not yet contacted</span><strong>{data.counts.new}</strong><small>{data.mine.total} assigned to you</small></Link>
-        <Link to="/leads?view=table&stage=quoted" className="tile"><span>Quoted, waiting for the client</span><strong>{data.counts.quoted}</strong></Link>
-        <Link to="/leads?view=table&stage=won" className="tile"><span>Won</span><strong>{data.counts.won}</strong><small>{data.counts.lost} lost</small></Link>
+        <Link to="/leads?view=table&stage=new" className="tile"><span>New, not yet contacted</span><strong>{n('new')}</strong><small>{data.mine.total} assigned to you</small></Link>
+        <Link to="/leads?view=table&stage=quoted" className="tile"><span>Quoted, waiting for the client</span><strong>{n('quoted')}</strong></Link>
+        <Link to="/leads?view=table&stage=won" className="tile"><span>Won</span><strong>{n('won')}</strong><small>{n('lost')} lost</small></Link>
       </section>
 
       <section className="card">
-        <h2>Leads by stage</h2>
+        <h2>Leads by status</h2>
         <div className="stack" aria-hidden="true">
           {STAGES.filter((s) => data.counts[s] > 0).map((s) => (
-            <span key={s} style={{ flex: data.counts[s], background: STAGE_COLORS[s] }} />
+            <span key={s} style={{ flex: data.counts[s], background: stages.find((x) => x.value === s).color }} />
           ))}
         </div>
         <div className="stage-rows">

@@ -1,8 +1,14 @@
-// "ringing": the client was called but did not pick up. The follow-up goes in the notes.
-export const STAGES = ['new', 'ringing', 'contacted', 'qualified', 'quoted', 'won', 'lost']
-// A server that does not know a stage yet refuses it (400 or 422). Lists then
-// leave that stage out instead of failing as a whole.
-export const stageUnknown = (e) => e?.status === 400 || e?.status === 422
+// Lead statuses come from the server (GET /lead-stages), in its order, with
+// their labels and colours. They are loaded once after sign-in (AuthContext)
+// and kept here so that plain functions can look them up too.
+let stages = []
+export const setStages = (list) => (stages = list || [])
+export const stageOf = (value) => stages.find((s) => s.value === value)
+// An unknown status is shown as its raw value, in grey.
+export const stageLabel = (value) => stageOf(value)?.label ?? (value || '—')
+export const stageColor = (value) => stageOf(value)?.color || '#9ca3af'
+// Tell the sidebar that lead counts may have changed.
+export const leadsChanged = () => window.dispatchEvent(new Event('crm:leads-changed'))
 export const SOURCES = ['excel', 'phone', 'whatsapp', 'email', 'referral', 'event', 'other']
 export const ENTITY_TYPES = ['private_limited', 'opc', 'llp', 'other']
 export const QUOTE_STATUSES = ['draft', 'ready', 'sent', 'accepted', 'rejected', 'superseded']
@@ -33,7 +39,7 @@ export function timelineText({ kind, data: d = {} }) {
   switch (kind) {
     case 'lead_created': return `Lead added from ${label(d.source)}.`
     case 'lead_updated': return 'Details changed: ' + Object.entries(d).map(([k, v]) => `${label(k)} from ${shown(v.from)} to ${shown(v.to)}`).join('; ') + '.'
-    case 'stage_changed': return `Stage changed from ${label(d.from)} to ${label(d.to)}.${d.lost_reason ? ` Reason: ${d.lost_reason}` : ''}`
+    case 'stage_changed': return `Status changed from ${stageLabel(d.from)} to ${stageLabel(d.to)}.${d.lost_reason ? ` Reason: ${d.lost_reason}` : ''}`
     case 'lead_assigned': return `Assigned to ${d.to || 'nobody'}${d.from ? ` (was ${d.from})` : ''}.`
     case 'note_added': return `Note: ${d.body}`
     case 'task_created': return `Task added: ${d.title}, due ${fmtDateTime(d.due_at)}, for ${d.assignee}.`

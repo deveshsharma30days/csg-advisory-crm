@@ -10,14 +10,15 @@ import StageSelect from '../components/StageSelect.jsx'
 import TaskList from '../components/TaskList.jsx'
 import TaskModal from '../components/TaskModal.jsx'
 import { Avatar, ContactLines, Empty, ErrorBox, Field, Modal, Pager, SampleChip, StageDot, Tabs, Tag, useLoad } from '../components/ui.jsx'
-import { STAGES, fmtDate, fmtDateTime, label, money, quoteName, timelineText } from '../lib/format.js'
+import { fmtDate, fmtDateTime, label, leadsChanged, money, quoteName, stageLabel, stageOf, timelineText } from '../lib/format.js'
 
-const PIPELINE = STAGES.filter((s) => s !== 'lost')
 
 export default function LeadDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { isAdmin } = useAuth()
+  const { isAdmin, stages } = useAuth()
+  // The strip shows the normal path; a status that needs a reason (Lost) ends it instead.
+  const PIPELINE = stages.filter((s) => !s.needs_reason).map((s) => s.value)
   const [params] = useSearchParams()
   const [tab, setTab] = useState(params.get('tab') || 'timeline')
   const [resolve, setResolve] = useState(null)
@@ -104,21 +105,21 @@ export default function LeadDetail() {
             {readableOpen > 0 && tab !== 'escalations' && <button className="btn btn-sm" onClick={() => setTab('escalations')}>See why</button>}
           </p>
         )}
-        {l.stage === 'lost' ? (
-          <p className="notice"><StageDot stage="lost" /> Lost: {l.lost_reason}</p>
+        {stageOf(l.stage)?.needs_reason || !stageOf(l.stage) ? (
+          <p className="notice"><StageDot stage={l.stage} /> {stageLabel(l.stage)}{l.lost_reason ? `: ${l.lost_reason}` : ''}</p>
         ) : (
-          <div className="pipeline" aria-label={`Stage: ${label(l.stage)}`}>
+          <div className="pipeline" aria-label={`Status: ${stageLabel(l.stage)}`}>
             {PIPELINE.map((s, i) => (
               <div key={s} className={`step ${i < stage ? 'done' : ''} ${i === stage ? 'current' : ''}`}>
-                <span className="step-mark">{i < stage ? '✓' : i + 1}</span>{label(s)}
+                <span className="step-mark">{i < stage ? '✓' : i + 1}</span>{stageLabel(s)}
               </div>
             ))}
           </div>
         )}
-        {accepted && l.stage !== 'won' && (
+        {accepted && l.stage !== 'won' && stageOf('won') && (
           <p className="notice ok">
             The client accepted a quotation.
-            <button className="btn btn-sm" onClick={() => api('PUT', `/leads/${id}/stage`, { stage: 'won' }).then(saved).catch(setError)}>Move lead to Won</button>
+            <button className="btn btn-sm" onClick={() => api('PUT', `/leads/${id}/stage`, { stage: 'won' }).then((n) => { leadsChanged(); saved(n) }).catch(setError)}>Move lead to {stageLabel('won')}</button>
           </p>
         )}
 

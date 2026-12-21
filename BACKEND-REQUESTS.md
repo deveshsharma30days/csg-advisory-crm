@@ -169,17 +169,12 @@ Still open, small:
 - A list of firms used before, so their details can be filled in again.
 
 
-## 5. New lead stage: "ringing"
+## 5. Lead statuses from the server, with "ringing": done
 
-A stage between `new` and `contacted`, for a client who was called but did
-not pick up. The agent writes the follow-up as a normal note.
-
-- Accept `ringing` in `PUT /leads/{id}/stage` and in `GET /leads?stage=`.
-- Order: new, ringing, contacted, qualified, quoted, won, lost.
-- Sending a quotation moves a `ringing` lead to `quoted`, like `new`.
-
-The frontend already offers it. Until the server knows it, the board leaves
-the column out and choosing it shows "the server does not know this stage".
+Built by the backend (thank you) and in use: the frontend loads
+`GET /lead-stages` once after sign-in and builds the board, sidebar, filters,
+badges and timeline from it. No status name, colour or order is fixed in the
+frontend any more.
 
 
 ## 6. New: calling a client from the CRM

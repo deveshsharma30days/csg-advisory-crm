@@ -6,7 +6,7 @@ import { EscalatedMark } from '../components/Escalations.jsx'
 import Notes from '../components/Notes.jsx'
 import StageSelect, { useStageChange } from '../components/StageSelect.jsx'
 import { Avatar, ContactLines, Empty, ErrorBox, Modal, Pager, SampleChip, Stage, StageDot, Tag, useLoad } from '../components/ui.jsx'
-import { ENTITY_TYPES, SOURCES, STAGES, fmtDate, label, stageUnknown } from '../lib/format.js'
+import { ENTITY_TYPES, SOURCES, fmtDate, label, stageLabel } from '../lib/format.js'
 
 const FILTERS = ['q', 'stage', 'source', 'entity_type', 'assigned_to', 'escalated', 'state', 'sector', 'incorporated_from', 'incorporated_to', 'created_from', 'created_to', 'import_id']
 const MORE = ['state', 'sector', 'incorporated_from', 'incorporated_to', 'created_from', 'created_to']
@@ -29,7 +29,7 @@ export default function Leads() {
   const [error, setError] = useState(null)
   const [tick, setTick] = useState(0)
   const users = useLoad(() => api('GET', '/users'), [])
-  const { isAdmin } = useAuth()
+  const { isAdmin, stages } = useAuth()
   const people = users.data?.data.filter((u) => u.active) || []
 
   const set = (patch) => {
@@ -73,9 +73,9 @@ export default function Leads() {
             <input className="input" type="search" placeholder="Company, CIN, contact, email, phone" aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
           </form>
           {view === 'table' && (
-            <select className="input" aria-label="Stage" value={filters.stage} onChange={(e) => set({ stage: e.target.value, offset: '' })}>
-              <option value="">All stages</option>
-              {STAGES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+            <select className="input" aria-label="Status" value={filters.stage} onChange={(e) => set({ stage: e.target.value, offset: '' })}>
+              <option value="">All statuses</option>
+              {stages.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
             </select>
           )}
           <select className="input" aria-label="Company type" value={filters.entity_type} onChange={(e) => set({ entity_type: e.target.value, offset: '' })}>
@@ -127,22 +127,26 @@ export default function Leads() {
 }
 
 function Board({ filters, tick, selected, onSelect, onMoved }) {
+  const { stages } = useAuth()
+  const STAGES = stages.map((x) => x.value)
   const { stage, ...rest } = filters
   const key = JSON.stringify(rest)
   const { data, error } = useLoad(
-    () => Promise.all(STAGES.map((s) => api('GET', '/leads' + qs({ ...forApi(rest), stage: s, limit: 30 })).catch((e) => (s === 'ringing' && stageUnknown(e) ? null : Promise.reject(e))))),
-    [key, tick],
+    () => Promise.all(STAGES.map((s) => api('GET', '/leads' + qs({ ...forApi(rest), stage: s, limit: 30 })))),
+    [key, tick, STAGES.join()],
   )
   const { change, dialog } = useStageChange(onMoved)
   const [over, setOver] = useState('')
 
   if (error && !data) return <ErrorBox error={error} />
   if (!data) return <p className="muted">Loading…</p>
-  const all = data.flatMap((d) => d?.data || [])
+  if (STAGES.length === 0) return <ErrorBox error={{ message: 'The list of statuses could not be loaded. Reload the page to try again.' }} />
+  if (data.length !== STAGES.length) return <p className="muted">Loading…</p>
+  const all = data.flatMap((d) => d.data)
 
   return (
     <div className="board">
-      {STAGES.map((s, i) => data[i] && (
+      {STAGES.map((s, i) => (
         <section
           key={s}
           className={`column ${over === s ? 'over' : ''}`}
@@ -154,8 +158,8 @@ function Board({ filters, tick, selected, onSelect, onMoved }) {
             if (lead) change(lead, s)
           }}
         >
-          <h2><StageDot stage={s} />{label(s)} <span className="muted">{data[i].total}</span></h2>
-          {s === 'new' && <Link to="/leads/new" className="col-add" aria-label="Add a lead" title="Add a lead">+</Link>}
+          <h2 title={stages[i].description}><StageDot stage={s} />{stages[i].label} <span className="muted">{data[i].total}</span></h2>
+          {i === 0 && <Link to="/leads/new" className="col-add" aria-label="Add a lead" title="Add a lead">+</Link>}
           {data[i].data.map((l) => (
             <article
               key={l.id}
@@ -166,7 +170,7 @@ function Board({ filters, tick, selected, onSelect, onMoved }) {
               onKeyDown={(e) => e.key === 'Enter' && onSelect(l)}
               tabIndex={0}
               role="button"
-              aria-label={`${l.company}, ${label(l.stage)}`}
+              aria-label={`${l.company}, ${stageLabel(l.stage)}`}
             >
               <div className="tags"><Tag value={l.entity_type} /><Tag value={l.source} /></div>
               <strong>{l.company} <EscalatedMark lead={l} /></strong>
@@ -222,7 +226,7 @@ function Table({ filters, offset, tick, selected, onSelect, onPage, people, onAs
             <thead>
               <tr>
                 {people && <th className="pick"><input type="checkbox" aria-label="Select all on this page" checked={all} onChange={() => setPicked(all ? [] : ids)} /></th>}
-                <th>#</th><th>Company</th><th>Main contact</th><th>Type</th><th>Sector</th><th>Source</th><th>Added</th><th>Assigned to</th><th>Stage</th><th aria-label="Open" />
+                <th>#</th><th>Company</th><th>Main contact</th><th>Type</th><th>Sector</th><th>Source</th><th>Added</th><th>Assigned to</th><th>Status</th><th aria-label="Open" />
               </tr>
             </thead>
             <tbody>
@@ -320,10 +324,10 @@ function LeadPanel({ lead, onClose, onSaved }) {
       </div>
       <ContactLines contact={main} />
       <dl className="facts one">
-        <div><dt>Stage</dt><dd><StageSelect lead={lead} onSaved={onSaved} /></dd></div>
+        <div><dt>Status</dt><dd><StageSelect lead={lead} onSaved={onSaved} /></dd></div>
         <div><dt>Assigned to</dt><dd>{lead.assignee_name || 'Nobody'}</dd></div>
         <div><dt>Location</dt><dd>{[lead.city, lead.state].filter(Boolean).join(', ') || '—'}</dd></div>
-        {lead.stage === 'lost' && <div><dt>Lost because</dt><dd>{lead.lost_reason}</dd></div>}
+        {lead.lost_reason && <div><dt>Reason</dt><dd>{lead.lost_reason}</dd></div>}
       </dl>
       <div className="panel-label">Notes</div>
       <Notes leadId={lead.id} />

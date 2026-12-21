@@ -7,7 +7,7 @@ import { buildSeed } from './seed.js'
 import { buildCtx, fromContent, inWords, loadExtras, loadFirm } from '../../quote/model.js'
 import { docPage, emlFile, renderQuotation, subjectLine } from '../../quote/render.js'
 
-const KEY = 'csgcrm.mock.v7'
+const KEY = 'csgcrm.mock.v8'
 const uid = () => crypto.randomUUID()
 const now = () => new Date().toISOString()
 const today = (plus = 0) => new Date(Date.now() + plus * 86400000).toISOString().slice(0, 10)
@@ -318,6 +318,15 @@ const routes = [
   }],
 
   ['GET', '/users', ({ db }) => ({ data: [...db.users].sort((a, b) => b.active - a.active || a.name.localeCompare(b.name)).map(userView) })],
+  ['GET', '/lead-stages', () => ({ data: [
+    { value: 'new', label: 'New', description: 'Not called yet', color: '#E0524D', needs_reason: false },
+    { value: 'ringing', label: 'Ringing', description: 'Called, but has not picked up', color: '#14B8A6', needs_reason: false },
+    { value: 'contacted', label: 'Contacted', description: 'Spoken to', color: '#E9A23B', needs_reason: false },
+    { value: 'qualified', label: 'Qualified', description: 'Interested, and a fit for our services', color: '#8B5CF6', needs_reason: false },
+    { value: 'quoted', label: 'Quoted', description: 'A quotation was sent', color: '#4A80F0', needs_reason: false },
+    { value: 'won', label: 'Won', description: 'Became a client', color: '#5DBE68', needs_reason: false },
+    { value: 'lost', label: 'Lost', description: 'Will not go ahead', color: '#9CA3AF', needs_reason: true },
+  ] })],
   ['GET', '/roles', ({ user }) => ({ data: ROLES.map((r) => ({ ...r, can_assign: canGive(user, r.code) })) })],
   ['POST', '/users', (ctx) => {
     admin(ctx)

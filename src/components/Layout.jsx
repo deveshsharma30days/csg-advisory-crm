@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api, canSwitchMode, isMock, leaveDemo } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
-import { QUOTE_STATUSES, STAGES, label } from '../lib/format.js'
+import { QUOTE_STATUSES, label } from '../lib/format.js'
 import { Avatar, StageDot } from './ui.jsx'
 
 const I = ({ d }) => (
@@ -25,7 +25,13 @@ const ICONS = {
 const total = (path) => api('GET', path).then((r) => r.total).catch(() => null)
 
 export default function Layout() {
-  const { user, isAdmin, roleName, logout } = useAuth()
+  const { user, isAdmin, roleName, stages, logout } = useAuth()
+  const [bump, setBump] = useState(0)
+  useEffect(() => {
+    const on = () => setBump((n) => n + 1)
+    window.addEventListener('crm:leads-changed', on)
+    return () => window.removeEventListener('crm:leads-changed', on)
+  }, [])
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const [counts, setCounts] = useState({})
@@ -33,11 +39,11 @@ export default function Layout() {
   const [menu, setMenu] = useState(false) // the sidebar as a drawer, on phones
   useEffect(() => setMenu(false), [pathname, search])
 
-  // Counts for the sidebar. Refreshed when the page changes.
+  // Counts for the sidebar. Refreshed when the page changes or a lead's status is saved.
   useEffect(() => {
     let live = true
     Promise.all([
-      ...STAGES.map((s) => total(`/leads?stage=${s}&limit=1`)),
+      ...stages.map((s) => total(`/leads?stage=${s.value}&limit=1`)),
       total('/leads?assigned_to=me&stage=new&limit=1'),
       total('/tasks?assigned_to=me&status=open&limit=1'),
       total('/tasks?assigned_to=me&status=overdue&limit=1'),
@@ -46,12 +52,13 @@ export default function Layout() {
     ]).then((r) => {
       if (!live) return
       const c = {}
-      STAGES.forEach((s, i) => (c[s] = r[i]))
-      Object.assign(c, { myNew: r[6], myTasks: r[7], overdue: r[8], draft: r[9], ready: r[10] })
+      stages.forEach((s, i) => (c[s.value] = r[i]))
+      const [myNew, myTasks, overdue, draft, ready] = r.slice(stages.length)
+      Object.assign(c, { myNew, myTasks, overdue, draft, ready })
       setCounts(c)
     })
     return () => (live = false)
-  }, [pathname])
+  }, [pathname, bump, stages])
 
   // Open escalations: for an agent those on their leads, for admins all.
   // The server does not push, so ask on each page, on focus and every minute.
@@ -112,10 +119,10 @@ export default function Layout() {
         <Item to="/escalations" count={escalated} alert><span className="shape bang" />Escalations</Item>
         <Item to="/leads?view=table&assigned_to=none" ><span className="shape tri" />Not assigned</Item>
 
-        <div className="side-label">Leads by stage</div>
+        <div className="side-label">Leads by status</div>
         <Item to="/leads">All leads</Item>
-        {STAGES.filter((s) => !(s === 'ringing' && counts[s] === null)).map((s) => (
-          <Item key={s} to={`/leads?view=table&stage=${s}`} count={counts[s]}><StageDot stage={s} />{label(s)}</Item>
+        {stages.map((s) => (
+          <Item key={s.value} to={`/leads?view=table&stage=${s.value}`} count={counts[s.value]}><StageDot stage={s.value} />{s.label}</Item>
         ))}
 
         <div className="side-label">Quotations</div>

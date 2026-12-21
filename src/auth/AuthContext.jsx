@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { api, getToken, setAuthHandlers, setToken } from '../api/client.js'
+import { setStages as keepStages } from '../lib/format.js'
 
 const Ctx = createContext(null)
 export const useAuth = () => useContext(Ctx)
@@ -7,14 +8,18 @@ export const useAuth = () => useContext(Ctx)
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [roles, setRoles] = useState([]) // from GET /roles, in the server's order
+  const [stages, setStages] = useState([]) // lead statuses from GET /lead-stages, in the server's order
   const [ready, setReady] = useState(false)
   const lastRefresh = useRef(0)
 
   const loadRoles = () => api('GET', '/roles').then((r) => setRoles(r.data)).catch(() => setRoles([]))
+  const loadStages = () => api('GET', '/lead-stages').then((r) => { keepStages(r.data); setStages(r.data) }).catch(() => { keepStages([]); setStages([]) })
   const signedOut = () => {
     setToken(null)
     setUser(null)
     setRoles([])
+    keepStages([])
+    setStages([])
   }
 
   useEffect(() => {
@@ -33,9 +38,10 @@ export function AuthProvider({ children }) {
     })
     if (!getToken()) return setReady(true)
     api('GET', '/auth/me')
-      .then((me) => {
+      .then(async (me) => {
+        // The statuses are there before any screen draws.
+        if (!me.must_change_password) { loadRoles(); await loadStages() }
         setUser(me)
-        if (!me.must_change_password) loadRoles()
       })
       .catch(() => {})
       .finally(() => setReady(true))
@@ -46,6 +52,7 @@ export function AuthProvider({ children }) {
     user,
     ready,
     roles,
+    stages,
     isAdmin: role === 'admin' || role === 'super_admin',
     isSuperAdmin: role === 'super_admin',
     // The name the server gives a role. Its code is shown if the list is not there.
@@ -53,11 +60,12 @@ export function AuthProvider({ children }) {
     async login(email, password) {
       const res = await api('POST', '/auth/login', { email, password })
       setToken(res.token)
+      if (!res.user.must_change_password) { loadRoles(); await loadStages() }
       setUser(res.user)
-      if (!res.user.must_change_password) loadRoles()
     },
     async changePassword(current_password, new_password) {
       await api('POST', '/auth/change-password', { current_password, new_password })
+      await loadStages()
       setUser((u) => ({ ...u, must_change_password: false }))
       loadRoles()
     },
