@@ -744,3 +744,20 @@ tr.osrc-detail .osrc-vendor { margin: 0; padding-top: 0; border-top: 0; }
   .mb-body { min-height: 60vh; }
 }
 ol.steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
+
+/* Quotation page: one flat row of actions */
+.qbar { display: flex; flex-wrap: wrap; align-items: stretch; margin: 0 0 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.qbar > button, .qbar > details > summary { display: flex; align-items: center; height: 40px; padding: 0 16px; border: 0; border-right: 1px solid var(--line); background: none; font: 500 14px/1 var(--font); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.qbar > button:first-child { border-radius: 9px 0 0 9px; }
+.qbar > button:hover:not(:disabled), .qbar > details > summary:hover { background: var(--bg); }
+.qbar > button:disabled { color: var(--muted); cursor: default; opacity: 0.6; }
+.qbar > button.main { color: var(--blue); font-weight: 600; }
+.qbar > details > summary::after { content: '▾'; margin-left: 6px; font-size: 11px; color: var(--muted); }
+.qbar > details:last-child > summary { font-size: 18px; } .qbar > details:last-child > summary::after { content: none; }
+.qbar .menu { left: 0; right: auto; }
+.qbar .menu button.danger { color: #c0392b; }
+.qbar .menu button:disabled { color: var(--muted); cursor: default; }
+@media (max-width: 640px) { .qbar > button, .qbar > details { flex: 1 1 auto; } .qbar > details > summary { justify-content: center; } .qbar > details:last-child .menu { left: auto; right: 0; } }
+.qbar > details.more { padding: 0; font-size: 14px; text-align: left; }
+.qbar > details:last-child .menu { left: auto; right: 0; }
+@media (max-width: 640px) { .qbar { position: relative; } .qbar > details.more { position: static; } .qbar .menu, .qbar > details:last-child .menu { left: 0; right: 0; width: auto; } }

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, isMock, saveBlob } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { ErrorBox, Field, Modal, SampleChip, Tag } from '../components/ui.jsx'
+import TaskModal from '../components/TaskModal.jsx'
 import { arr, fmtDate, fmtDateTime, label, leadsChanged, money } from '../lib/format.js'
 import QuoteForm from '../quote/QuoteForm.jsx'
 import { LOCAL_PRESETS, applyPreset, buildCtx, formErrors, fromContent, getSnaps, loadExtras, loadFirm, saveLocal, saveSnap, toContent } from '../quote/model.js'
@@ -135,6 +136,10 @@ export default function QuotationEditor() {
   const email = q.email
   const canMarkSent = q.status === 'ready' || (['sent', 'accepted'].includes(q.status) && ['draft', 'missing'].includes(email?.status))
   const T = TEMPLATES[templateOf(form)]
+  // Edit: a waiting quotation is reopened; a sent or declined one gets a new revision.
+  const canEdit = ['ready', 'sent', 'rejected'].includes(q.status)
+  const editHint = q.status === 'ready' ? 'Reopen this quotation to change it' : 'Start a new revision; this one is kept for the record'
+  const canSend = ['draft', 'ready', 'sent', 'accepted'].includes(q.status)
 
   return (
     <>
@@ -143,33 +148,44 @@ export default function QuotationEditor() {
           <h1>{ctx.number} <Tag value={q.status} />{q.expired && <Tag value="rejected">Expired</Tag>} {isMock && <SampleChip />}</h1>
           <p className="crumbs"><Link to="/quotations">Quotations</Link> / <Link to={`/leads/${q.lead_id}`}>{q.company}</Link> / {label(q.type)} · {T.name} template</p>
         </div>
-        <div className="head-actions">
-          <button className="btn" onClick={() => setModal('tpl')}>Change template</button>
-          {isDraft && <>
-            <button className="btn" onClick={() => setModal('delete')}>Delete</button>
-            <button className="btn" disabled={!dirty || !!busy} onClick={() => run('save', save)}>{busy === 'save' ? 'Saving…' : dirty ? 'Save' : 'Saved'}</button>
-            <button className="btn btn-primary" disabled={!!busy} onClick={() => setModal('send')}>Send to client</button>
-          </>}
-          {q.status === 'ready' && <>
-            <button className="btn" disabled={!!busy} onClick={() => act('reopen', 'reopen')}>Reopen to edit</button>
-            <button className="btn btn-primary" disabled={!!busy} onClick={() => setModal('send')}>Send to client</button>
-          </>}
-          {q.status === 'sent' && <>
-            <button className="btn" disabled={!!busy} onClick={() => setModal('send')}>Send again</button>
-            <button className="btn" disabled={!!busy} onClick={revise}>Revise</button>
-            <button className="btn" disabled={!!busy} onClick={() => setModal('reject')}>Client declined</button>
-            <button className="btn btn-primary" disabled={!!busy} onClick={() => act('accept', 'accept')}>Client accepted</button>
-          </>}
-          {q.status === 'accepted' && <button className="btn" disabled={!!busy} onClick={() => setModal('send')}>Send again</button>}
-          {q.status === 'rejected' && <button className="btn btn-primary" disabled={!!busy} onClick={revise}>Revise</button>}
-          {canMarkSent && q.status !== 'ready' && <button className="btn btn-primary" disabled={!!busy} onClick={() => act('sent', 'mark-sent')}>I have sent it</button>}
-        </div>
       </header>
+
+      {/* One short row of actions. Everything else is under the three dots. */}
+      <nav className="qbar" aria-label="Quotation actions" onClick={(e) => { if (e.target.closest('.menu')) e.currentTarget.querySelectorAll('details[open]').forEach((d) => d.removeAttribute('open')) }}>
+        {isDraft
+          ? <button disabled={!dirty || !!busy} onClick={() => run('save', save)}>{busy === 'save' ? 'Saving…' : dirty ? 'Save' : 'Saved'}</button>
+          : <button disabled={!canEdit || !!busy} title={canEdit ? editHint : 'This quotation can no longer be changed'} onClick={q.status === 'ready' ? () => act('reopen', 'reopen') : revise}>Edit</button>}
+        <button className={isDraft || q.status === 'ready' ? 'main' : ''} disabled={!canSend || !!busy} onClick={() => setModal('send')}>{['sent', 'accepted'].includes(q.status) ? 'Send again' : 'Send Email'}</button>
+        <details className="more">
+          <summary>Share</summary>
+          <div className="menu">
+            <button onClick={out.copyMail}>Copy for email</button>
+            <button onClick={out.copyText}>Copy as plain text</button>
+            <button onClick={() => out.eml()}>File for Outlook desktop app (.eml)</button>
+          </div>
+        </details>
+        <button onClick={() => setModal('remind')}>Reminder</button>
+        <button onClick={out.pdf}>PDF / Print</button>
+        <details className="more">
+          <summary aria-label="More actions">⋯</summary>
+          <div className="menu">
+            {q.status === 'sent' && <>
+              <button disabled={!!busy} onClick={() => act('accept', 'accept')}>Client accepted</button>
+              <button disabled={!!busy} onClick={() => setModal('reject')}>Client declined</button>
+            </>}
+            {canMarkSent && q.status !== 'ready' && <button disabled={!!busy} onClick={() => act('sent', 'mark-sent')}>I have sent it</button>}
+            <button onClick={() => setModal('tpl')}>Change template</button>
+            <button onClick={out.copySig}>Copy for Outlook signature</button>
+            <button onClick={out.copyCode}>Copy email HTML code</button>
+            {isDraft && <button className="danger" onClick={() => setModal('delete')}>Delete</button>}
+          </div>
+        </details>
+      </nav>
 
       <ErrorBox error={error} />
       {q.status === 'ready' && email?.method === 'outlook' && <p className="notice">A draft for {arr(email.to).join(', ')} is in your Outlook. {email.outlook_url && <a href={email.outlook_url} target="_blank" rel="noopener noreferrer">Open the draft</a>} Press Send there; the CRM notices by itself and marks this quotation as sent.</p>}
-      {q.status === 'ready' && email?.method !== 'outlook' && <p className="notice">Prepared for {arr(email?.to).join(', ')} but not yet recorded as sent. Press “Send to client” to finish, or “Reopen to edit”.</p>}
-      {q.status === 'sent' && <p className="notice">Sent {fmtDateTime(q.sent_at)}. Valid until {fmtDate(q.valid_until)}. Record the client's answer with the buttons above.</p>}
+      {q.status === 'ready' && email?.method !== 'outlook' && <p className="notice">Prepared for {arr(email?.to).join(', ')} but not yet recorded as sent. Press “Send Email” to finish, or “Edit” to change it.</p>}
+      {q.status === 'sent' && <p className="notice">Sent {fmtDateTime(q.sent_at)}. Valid until {fmtDate(q.valid_until)}. Record the client's answer under ⋯ above.</p>}
       {q.status === 'accepted' && <p className="notice ok">Accepted {fmtDateTime(q.decided_at)}. The lead's stage does not change by itself: <Link to={`/leads/${q.lead_id}`}>open the lead</Link> to move it to Won.</p>}
       {q.status === 'rejected' && <p className="notice">Declined {fmtDateTime(q.decided_at)}: {q.rejection_reason}</p>}
       {q.status === 'superseded' && <p className="notice">A newer revision was sent. This one is kept for the record.</p>}
@@ -197,19 +213,6 @@ export default function QuotationEditor() {
             <span className="seg" role="group" aria-label="Preview">
               <button type="button" className={view === 'doc' ? 'on' : ''} onClick={() => setView('doc')}>Quotation / PDF</button>
               <button type="button" className={view === 'mail' ? 'on' : ''} onClick={() => setView('mail')}>Email version</button>
-            </span>
-            <span className="outs">
-              <button className="btn btn-sm" onClick={out.copyMail}>Copy for email</button>
-              <button className="btn btn-sm" onClick={out.pdf}>Save as PDF</button>
-              <details className="more">
-                <summary className="btn btn-sm">More</summary>
-                <div className="menu" onClick={(e) => e.currentTarget.parentElement.removeAttribute('open')}>
-                  <button onClick={out.copySig}>Copy for Outlook signature</button>
-                  <button onClick={out.copyText}>Copy as plain text</button>
-                  <button onClick={out.copyCode}>Copy email HTML code</button>
-                  <button onClick={() => out.eml()}>File for Outlook desktop app (.eml)</button>
-                </div>
-              </details>
             </span>
           </div>
           <p className="muted small subject">Subject: {subject}</p>
@@ -287,6 +290,7 @@ export default function QuotationEditor() {
           <p className="muted small">First time only: under Settings → Email → Compose → Pasting from other apps, choose “Keep source formatting”. The signature is a copy; if you change the quotation, paste it again.</p>
         </Modal>
       )}
+      {modal === 'remind' && <TaskModal leadId={q.lead_id} title={`Follow up on quotation ${ctx.number}`} onClose={() => setModal('')} onSaved={() => { setModal(''); say('Reminder added to the lead’s tasks') }} />}
       {modal === 'reject' && <RejectModal onClose={() => setModal('')} onSave={(reason) => api('POST', `/quotations/${id}/reject`, { reason }).then((n) => { adopt(n); setModal('') })} />}
       {modal === 'delete' && (
         <Modal title={`Delete ${ctx.number}?`} onClose={() => setModal('')} footer={<><button className="btn" onClick={() => setModal('')}>Keep it</button><button className="btn btn-danger" onClick={() => run('delete', () => api('DELETE', `/quotations/${id}`).then(() => navigate(`/leads/${q.lead_id}`)))}>Delete for good</button></>}>

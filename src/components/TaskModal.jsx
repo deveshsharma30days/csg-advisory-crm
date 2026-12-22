@@ -7,13 +7,13 @@ import { ErrorBox, Field, Modal, useLoad } from './ui.jsx'
 const toLocal = (d) => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 
 // Adds a task to a lead, or edits one when `task` is given.
-export default function TaskModal({ leadId, task, onClose, onSaved }) {
+export default function TaskModal({ leadId, task, title = '', onClose, onSaved }) {
   const { user } = useAuth()
   const users = useLoad(() => api('GET', '/users'), [])
   const tomorrow = new Date(Date.now() + 86400000)
   tomorrow.setHours(10, 0, 0, 0)
   const [form, setForm] = useState(
-    task ? { title: task.title, due: toLocal(new Date(task.due_at)), assigned_to: task.assigned_to } : { title: '', due: toLocal(tomorrow), assigned_to: user.id },
+    task ? { title: task.title, due: toLocal(new Date(task.due_at)), assigned_to: task.assigned_to } : { title, due: toLocal(tomorrow), assigned_to: user.id },
   )
   const [error, setError] = useState(null)
 
