@@ -18,7 +18,7 @@ const section = (heading = '', points = [], text = '') => ({ heading, text, poin
 
 function defaultContent(type) {
   const llp = type === 'llp'
-  const price = { private_limited: 2325000, opc: 1850000, llp: 1450000 }[type]
+  const price = { private_limited: 1500000, opc: 1850000, llp: 1450000 }[type]
   return {
     recipient_company: '',
     recipient_name: '',
@@ -45,12 +45,12 @@ function defaultContent(type) {
         { heading: 'Income Tax', points: ['Income tax return', 'TDS returns, where applicable'] },
       ],
     },
-    add_ons: section('Add-On Services', ['**Startup India (DPIIT) Recognition**', '**Trademark registration**', '**MSME (Udyam) registration**'], 'Additional Services'),
+    add_ons: section('Add-On Services', ['Complimentary GST', 'Complimentary MSME'], 'Additional Services'),
     highlights: section('Key Highlights', ['Structured Compliance Calendar access.', 'A dedicated compliance manager.']),
     facts: [
-      { label: 'Compliance Period', value: '{period}' },
+      { label: 'Compliance Period', value: '12 Months' },
       { label: 'Turnover Assumption', value: 'Up to ₹20 lakh' },
-      { label: 'B2B Transactions', value: 'Up to 200/yr' },
+      { label: 'B2B Transactions', value: 'Up to 200/pm' },
     ],
     fees_heading: 'Professional Fee Structure',
     package_label: 'Annual Mandatory Compliance Package',

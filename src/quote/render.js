@@ -19,8 +19,9 @@ const dk = (h, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(h.substr(i, 
 export const subjectLine = (form, ctx) =>
   plainB(fill(form.title || 'Quotation', form)) + (form.client ? ' – ' + plainB(form.client) : '') + (ctx.number ? ` (${ctx.number})` : '')
 // {company}, {contact} and {period} are filled in, as the backend does. {client} is the generator's older name.
+// Anything else typed in braces, such as {12 Months}, is plain wording: it prints without the braces.
 const fill = (text, f) =>
-  String(text ?? '').replace(/\{(company|client)\}/g, plainB(f.client) || 'your company').replace(/\{contact\}/g, plainB(f.dear) || 'Sir/Madam').replace(/\{period\}/g, f.period || '')
+  String(text ?? '').replace(/\{(company|client)\}/g, plainB(f.client) || 'your company').replace(/\{contact\}/g, plainB(f.dear) || 'Sir/Madam').replace(/\{period\}/g, f.period || '').replace(/\{([^{}\n]{1,80})\}/g, '$1')
 
 // mode: 'doc' (screen and print), 'paste' (copy into an email), 'email' (HTML code), 'eml' (Outlook file, logo attached)
 export function renderQuotation(form, ctx, mode = 'doc') {
