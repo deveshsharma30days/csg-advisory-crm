@@ -764,3 +764,4 @@ ol.steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
 .pay-tiles { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px !important; }
 .pay-table td, .pay-table th { font-size: 13px; }
 @media (max-width: 640px) { .pay-tiles { grid-template-columns: 1fr; } }
+.confirm-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; background: var(--bg); }

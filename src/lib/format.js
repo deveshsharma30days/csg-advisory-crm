@@ -56,6 +56,9 @@ export function timelineText({ kind, data: d = {} }) {
     case 'quotation_resent': return `${q} sent again to ${(d.to || []).join(', ')}.`
     case 'quotation_accepted': return `${q} accepted by the client.`
     case 'quotation_rejected': return `${q} declined by the client.${d.reason ? ` Reason: ${d.reason}` : ''}`
+    case 'payment_recorded': return `Payment recorded${d.amount ? ` of ${money(d.amount, d.currency)}` : ''}${d.number ? ` against ${q}` : ''}${d.method ? `, by ${label(d.method).toLowerCase()}` : ''}.`
+    case 'quotation_reminder_sent': return `Reminder for ${q} emailed to the client${(d.to || []).length ? ` (${d.to.join(', ')})` : ''}.`
+    case 'quotation_reminders_changed': return `Reminders to the client for ${q} ${typeof d.enabled === 'boolean' ? (d.enabled ? 'turned on' : 'turned off') : 'changed'}.`
     case 'document_request_created': return `Documents asked from ${d.contact_name}: ${d.title}.`
     case 'document_request_updated': return `Document request changed: ${d.title}.`
     case 'document_request_closed': return `Document request closed: ${d.title}.`

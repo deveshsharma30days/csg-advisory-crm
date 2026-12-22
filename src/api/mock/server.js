@@ -7,7 +7,7 @@ import { buildSeed } from './seed.js'
 import { buildCtx, fromContent, inWords, loadExtras, loadFirm } from '../../quote/model.js'
 import { docPage, emlFile, renderQuotation, subjectLine } from '../../quote/render.js'
 
-const KEY = 'csgcrm.mock.v9'
+const KEY = 'csgcrm.mock.v10'
 const uid = () => crypto.randomUUID()
 const now = () => new Date().toISOString()
 const today = (plus = 0) => new Date(Date.now() + plus * 86400000).toISOString().slice(0, 10)
@@ -84,7 +84,7 @@ function mailView(db, { html, attachments, folder, ...m }) {
   return { has_attachments: false, is_draft: folder === 'drafts', ...m, folder, lead_id: lead?.id || null, lead_name: lead?.company || null }
 }
 
-const emailView = (db, { html, ...e }) => ({ file_name: '', template: '', ...e, company: db.leads.find((l) => l.id === e.lead_id)?.company || '', creator_name: nameOf(db, e.created_by) })
+const emailView = (db, { html, ...e }) => ({ file_name: '', template: '', kind: 'quotation', ...e, company: db.leads.find((l) => l.id === e.lead_id)?.company || '', creator_name: nameOf(db, e.created_by) })
 const importView = (db, i) => ({ ...i, creator_name: nameOf(db, i.created_by) })
 
 function totals(c) {
@@ -116,19 +116,26 @@ const quoteListView = (db, q) => {
 }
 const quoteView = (db, q) => {
   const email = db.emails.filter((e) => e.quotation_id === q.id).sort(byNewest)[0]
-  return { ...quoteListView(db, q), content: q.content, totals: totals(q.content), email: email ? emailView(db, email) : null }
+  return { ...quoteListView(db, q), content: q.content, totals: totals(q.content), email: email ? emailView(db, email) : null, reminders: reminderView(db, q) }
 }
+const paymentView = (db, p) => ({ ...p, creator_name: nameOf(db, p.created_by) })
 const paymentsView = (db, q) => {
-  const data = (db.payments || []).filter((p) => p.quotation_id === q.id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
-    .map((p) => ({ ...p, recorder_name: db.users.find((u) => u.id === p.recorded_by)?.name || null }))
+  const data = (db.payments || []).filter((p) => p.quotation_id === q.id).sort(byNewest).map((p) => paymentView(db, p))
   const total = totals(q.content).total
   const paid = data.reduce((sum, p) => sum + p.amount, 0)
-  return { data, total, paid, balance: Math.max(0, total - paid), currency: q.content.currency || 'INR' }
+  return { data, summary: { currency: q.content.currency || 'INR', total, paid, balance: Math.max(0, total - paid) } }
 }
+// Reminders are off for quotations sent before the feature; a new send turns them on.
 const reminderView = (db, q) => {
-  const r = (db.reminders || {})[q.id] || { enabled: false, every_days: 3, max_count: 3 }
-  const next = r.enabled && q.status === 'sent' ? new Date(new Date(r.set_at).getTime() + r.every_days * 86400000).toISOString() : null
-  return { enabled: r.enabled, every_days: r.every_days, max_count: r.max_count, sent_count: 0, next_at: next, last_sent_at: null }
+  if (q.status !== 'sent') return null
+  const r = (db.reminders || {})[q.id] || { enabled: false }
+  const days = db.settings.reminder_days ?? 3
+  const next = new Date(Date.now() + days * 86400000); next.setHours(10, 0, 0, 0)
+  const status = !days ? 'disabled' : !r.enabled ? 'off'
+    : db.leads.find((l) => l.id === q.lead_id)?.stage === 'lost' ? 'lead_lost'
+      : !db.outlook?.[q.created_by] ? 'not_connected'
+        : q.valid_until && next > new Date(q.valid_until) ? 'ended' : 'scheduled'
+  return { enabled: r.enabled, status, next_at: status === 'scheduled' ? next.toISOString() : null, sent: 0, last_sent_at: null }
 }
 const quoteData = (q) => ({ quotation_id: q.id, number: q.number, revision: q.revision, currency: q.content.currency, total: totals(q.content).total })
 
@@ -325,6 +332,7 @@ const tempPassword = () => Math.random().toString(36).slice(2, 10) + Math.random
 const waitingEmail = (db, q) => db.emails.find((e) => e.quotation_id === q.id && e.status === 'draft')
 
 function markSent(db, user, q) {
+  ;(db.reminders ||= {})[q.id] = { enabled: true, set_at: now() } // reminders start with a send
   const email = waitingEmail(db, q) || fail(409, 'no_email', 'No email is waiting to be sent')
   const resent = q.status !== 'ready'
   email.status = 'sent'
@@ -761,6 +769,7 @@ const routes = [
     const f = {}
     if (!next.company_name.trim()) f.company_name = 'is required'
     if (!next.signature_company.trim()) f.signature_company = 'is required'
+    if (!Number.isInteger(next.reminder_days) || next.reminder_days < 0 || next.reminder_days > 30) f.reminder_days = 'must be a whole number from 0 to 30'
     if (Object.keys(f).length) invalid(f)
     db.settings = { ...next, updated_at: now() }
     return db.settings
@@ -812,25 +821,36 @@ const routes = [
     log(db, q.lead_id, user, 'quotation_revised', quoteData(n))
     return [201, quoteView(db, n)]
   }],
-  // ---- payments and client reminders: the demo's copy of src/lib/quotePaymentsApi.js
+  // ---- payments and client reminders, as in src/lib/quotePaymentsApi.js
   ['GET', '/quotations/:id/payments', ({ db }, id) => paymentsView(db, quote(db, id))],
   ['POST', '/quotations/:id/payments', ({ db, user, body }, id) => {
     const q = quote(db, id)
-    if (!['sent', 'accepted'].includes(q.status)) fail(409, 'not_sent', 'A payment can be recorded once the quotation is sent')
+    onlyFields(body, ['id', 'amount', 'method', 'paid_on', 'reference', 'note'])
+    const all = (db.payments ||= [])
+    const before = body.id && all.find((p) => p.id === body.id)
+    if (before && before.quotation_id !== q.id) fail(409, 'id_taken', 'This id was already used for another payment')
+    if (before) return { payment: paymentView(db, before), summary: paymentsView(db, q).summary }
+    if (q.status !== 'accepted') fail(409, 'not_accepted', 'The quotation is not accepted')
+    const paid_on = body.paid_on || now().slice(0, 10)
     const fields = {}
     if (!Number.isInteger(body.amount) || body.amount <= 0) fields.amount = 'must be more than 0'
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(body.paid_on || '')) fields.paid_on = 'is required'
-    if (!body.mode) fields.mode = 'is required'
+    else if (body.amount > paymentsView(db, q).summary.balance) fields.amount = 'is more than the balance'
+    if (!['bank_transfer', 'upi', 'cash', 'cheque', 'card', 'other'].includes(body.method)) fields.method = 'is not a known way to pay'
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(paid_on)) fields.paid_on = 'is not a date'
+    else if (new Date(paid_on).getTime() > Date.now() + 86400000) fields.paid_on = 'cannot be in the future'
     if (Object.keys(fields).length) invalid(fields)
-    ;(db.payments ||= []).push({ id: uid(), quotation_id: q.id, amount: body.amount, paid_on: body.paid_on, mode: body.mode, reference: body.reference || '', note: body.note || '', recorded_by: user.id, created_at: now() })
-    return paymentsView(db, q)
+    const p = { id: body.id || uid(), quotation_id: q.id, amount: body.amount, paid_on, method: body.method, reference: body.reference || '', note: body.note || '', created_by: user.id, created_at: now() }
+    all.push(p)
+    log(db, q.lead_id, user, 'payment_recorded', { ...quoteData(q), amount: p.amount, method: p.method })
+    return { payment: paymentView(db, p), summary: paymentsView(db, q).summary }
   }],
-  ['GET', '/quotations/:id/reminders', ({ db }, id) => reminderView(db, quote(db, id))],
-  ['PUT', '/quotations/:id/reminders', ({ db, body }, id) => {
+  ['PUT', '/quotations/:id/reminders', ({ db, user, body }, id) => {
     const q = quote(db, id)
-    if (q.status !== 'sent') fail(409, 'not_sent', 'Reminders are for a sent quotation that is not yet answered')
-    ;(db.reminders ||= {})[q.id] = { enabled: !!body.enabled, every_days: +body.every_days || 3, max_count: +body.max_count || 3, set_at: now() }
-    return reminderView(db, q)
+    onlyFields(body, ['enabled'])
+    if (q.status !== 'sent') fail(409, 'not_sent', 'The quotation is not sent')
+    ;(db.reminders ||= {})[q.id] = { enabled: !!body.enabled, set_at: now() }
+    log(db, q.lead_id, user, 'quotation_reminders_changed', { ...quoteData(q), enabled: !!body.enabled })
+    return quoteView(db, q)
   }],
   ['POST', '/quotations/:id/accept', ({ db, user }, id) => {
     const q = quote(db, id)

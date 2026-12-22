@@ -29,7 +29,7 @@ export default function Settings() {
   if (!form) return error ? <ErrorBox error={error} /> : <p className="muted">Loading…</p>
 
   // Only changed fields are sent, and never updated_at.
-  const changes = Object.fromEntries(FIELDS.map(([k]) => k).filter((k) => form[k] !== saved[k]).map((k) => [k, form[k]]))
+  const changes = Object.fromEntries([...FIELDS.map(([k]) => k), 'reminder_days'].filter((k) => form[k] !== saved[k]).map((k) => [k, form[k]]))
   const dirty = Object.keys(changes).length > 0
   const save = () => {
     setConfirmBank(false)
@@ -59,6 +59,17 @@ export default function Settings() {
           ))}
         </div>
       </section>
+      {saved.reminder_days !== undefined && (
+        <section className="card">
+          <h2>Reminder emails to clients</h2>
+          <p className="muted small gap-b">After a quotation is sent, the CRM reminds the client by email until they accept or decline, or its validity ends. This is how often, for everyone.</p>
+          <div className="form-grid">
+            <Field label="Remind every (days)" name="reminder_days" fields={error?.fields} hint="0 to 30. 0 turns reminders off for everyone.">
+              <input type="number" min="0" max="30" step="1" required value={form.reminder_days} onChange={(e) => { setDone(false); setForm({ ...form, reminder_days: e.target.value === '' ? '' : Math.round(+e.target.value) }) }} />
+            </Field>
+          </div>
+        </section>
+      )}
       {confirmBank && (
         <Modal title="Change the bank details?" onClose={() => setConfirmBank(false)} footer={<><button type="button" className="btn" onClick={() => setConfirmBank(false)}>Cancel</button><button type="button" className="btn btn-danger" onClick={save}>Yes, change them</button></>}>
           <p className="gap-b">Clients pay into this account. Please check every digit before saving:</p>

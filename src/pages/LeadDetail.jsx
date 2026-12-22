@@ -192,7 +192,7 @@ export default function LeadDetail() {
               <tbody>
                 {emails.data?.data.map((e) => (
                   <tr key={e.id}>
-                    <td><Link to={`/quotations/${e.quotation_id}`}>{e.subject}</Link><div className="muted small">by {e.creator_name}</div></td>
+                    <td><Link to={`/quotations/${e.quotation_id}`}>{e.subject}</Link>{e.kind === 'reminder' && <> <Tag value="reminder">Reminder</Tag></>}<div className="muted small">by {e.creator_name}</div></td>
                     <td>{arr(e.to).join(', ')}{arr(e.cc).length > 0 && <div className="muted small">cc {arr(e.cc).join(', ')}</div>}</td>
                     <td>{e.method === 'outlook' ? 'From the CRM (Outlook)' : 'By hand'}</td>
                     <td><Tag value={e.status === 'missing' || e.status === 'discarded' ? 'superseded' : e.status}>{label(e.status === 'draft' ? 'waiting' : e.status)}</Tag></td>

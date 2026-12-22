@@ -50,7 +50,7 @@ export default function Emails() {
             {list.data?.data.map((e) => (
               <tr key={e.id}>
                 <td><Link to={`/leads/${e.lead_id}?tab=emails`}>{e.company || 'Open the lead'}</Link></td>
-                <td><Link to={`/quotations/${e.quotation_id}`}>{e.subject}</Link>{e.template && <div className="muted small">{label(e.template)} template</div>}</td>
+                <td><Link to={`/quotations/${e.quotation_id}`}>{e.subject}</Link>{e.kind === 'reminder' && <> <Tag value="reminder">Reminder</Tag></>}{e.template && <div className="muted small">{label(e.template)} template</div>}</td>
                 <td>{arr(e.to).join(', ')}{arr(e.cc).length > 0 && <div className="muted small">cc {arr(e.cc).join(', ')}</div>}</td>
                 <td>{e.creator_name}</td>
                 <td>{e.method === 'outlook' ? 'From the CRM (Outlook)' : 'By hand'}</td>

@@ -127,6 +127,7 @@ export function buildSeed() {
       content: defaultContent(code), updated_at: iso(now - 30 * day),
     })),
     settings: {
+      reminder_days: 3,
       company_name: 'Sample Company Private Limited', cin: 'U00000XX0000XXX000000',
       address: '1 Sample Street,\nSample City 000000', website: 'www.example.com',
       signature_company: 'Sample Consultancies', email: 'info@example.com', phone: '+91 00000 00000',

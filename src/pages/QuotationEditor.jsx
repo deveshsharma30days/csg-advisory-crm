@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext.jsx'
 import { ErrorBox, Field, Modal, SampleChip, Tag } from '../components/ui.jsx'
 import TaskModal from '../components/TaskModal.jsx'
 import { PaymentModal, ReminderModal } from '../components/QuotePayments.jsx'
-import { QUOTE_PAYMENTS, canRecordPayment } from '../lib/quotePaymentsApi.js'
+import { canRecordPayment } from '../lib/quotePaymentsApi.js'
 import { arr, fmtDate, fmtDateTime, label, leadsChanged, money } from '../lib/format.js'
 import QuoteForm from '../quote/QuoteForm.jsx'
 import { LOCAL_PRESETS, applyPreset, buildCtx, formErrors, fromContent, getSnaps, loadExtras, loadFirm, saveLocal, saveSnap, toContent } from '../quote/model.js'
@@ -166,9 +166,9 @@ export default function QuotationEditor() {
             <button onClick={() => out.eml()}>File for Outlook desktop app (.eml)</button>
           </div>
         </details>
-        <button onClick={() => setModal(QUOTE_PAYMENTS ? 'reminders' : 'remind')}>{QUOTE_PAYMENTS ? 'Reminders' : 'Reminder'}</button>
+        <button onClick={() => setModal('reminders')}>Reminders</button>
         <button onClick={out.pdf}>PDF / Print</button>
-        {QUOTE_PAYMENTS && <button disabled={!canRecordPayment(q)} title={canRecordPayment(q) ? '' : 'After the quotation has been sent'} onClick={() => setModal('pay')}>Record Payment</button>}
+        {canRecordPayment(q) && <button onClick={() => setModal('pay')}>Record Payment</button>}
         <details className="more">
           <summary aria-label="More actions">⋯</summary>
           <div className="menu">
@@ -294,7 +294,7 @@ export default function QuotationEditor() {
         </Modal>
       )}
       {modal === 'remind' && <TaskModal leadId={q.lead_id} title={`Follow up on quotation ${ctx.number}`} onClose={() => setModal('')} onSaved={() => { setModal(''); say('Reminder added to the lead’s tasks') }} />}
-      {modal === 'reminders' && <ReminderModal quotation={q} number={ctx.number} say={say} onClose={() => setModal('')} onTask={() => setModal('remind')} />}
+      {modal === 'reminders' && <ReminderModal quotation={q} number={ctx.number} say={say} onChanged={(n) => adopt(n)} onClose={() => setModal('')} onTask={() => setModal('remind')} />}
       {modal === 'pay' && <PaymentModal quotation={q} number={ctx.number} onClose={() => setModal('')} />}
       {modal === 'reject' && <RejectModal onClose={() => setModal('')} onSave={(reason) => api('POST', `/quotations/${id}/reject`, { reason }).then((n) => { adopt(n); setModal('') })} />}
       {modal === 'delete' && (
