@@ -761,3 +761,6 @@ ol.steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
 .qbar > details.more { padding: 0; font-size: 14px; text-align: left; }
 .qbar > details:last-child .menu { left: auto; right: 0; }
 @media (max-width: 640px) { .qbar { position: relative; } .qbar > details.more { position: static; } .qbar .menu, .qbar > details:last-child .menu { left: 0; right: 0; width: auto; } }
+.pay-tiles { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px !important; }
+.pay-table td, .pay-table th { font-size: 13px; }
+@media (max-width: 640px) { .pay-tiles { grid-template-columns: 1fr; } }

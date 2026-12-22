@@ -118,6 +118,18 @@ const quoteView = (db, q) => {
   const email = db.emails.filter((e) => e.quotation_id === q.id).sort(byNewest)[0]
   return { ...quoteListView(db, q), content: q.content, totals: totals(q.content), email: email ? emailView(db, email) : null }
 }
+const paymentsView = (db, q) => {
+  const data = (db.payments || []).filter((p) => p.quotation_id === q.id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+    .map((p) => ({ ...p, recorder_name: db.users.find((u) => u.id === p.recorded_by)?.name || null }))
+  const total = totals(q.content).total
+  const paid = data.reduce((sum, p) => sum + p.amount, 0)
+  return { data, total, paid, balance: Math.max(0, total - paid), currency: q.content.currency || 'INR' }
+}
+const reminderView = (db, q) => {
+  const r = (db.reminders || {})[q.id] || { enabled: false, every_days: 3, max_count: 3 }
+  const next = r.enabled && q.status === 'sent' ? new Date(new Date(r.set_at).getTime() + r.every_days * 86400000).toISOString() : null
+  return { enabled: r.enabled, every_days: r.every_days, max_count: r.max_count, sent_count: 0, next_at: next, last_sent_at: null }
+}
 const quoteData = (q) => ({ quotation_id: q.id, number: q.number, revision: q.revision, currency: q.content.currency, total: totals(q.content).total })
 
 const log = (db, lead_id, user, kind, data) =>
@@ -799,6 +811,26 @@ const routes = [
     db.quotations.push(n)
     log(db, q.lead_id, user, 'quotation_revised', quoteData(n))
     return [201, quoteView(db, n)]
+  }],
+  // ---- payments and client reminders: the demo's copy of src/lib/quotePaymentsApi.js
+  ['GET', '/quotations/:id/payments', ({ db }, id) => paymentsView(db, quote(db, id))],
+  ['POST', '/quotations/:id/payments', ({ db, user, body }, id) => {
+    const q = quote(db, id)
+    if (!['sent', 'accepted'].includes(q.status)) fail(409, 'not_sent', 'A payment can be recorded once the quotation is sent')
+    const fields = {}
+    if (!Number.isInteger(body.amount) || body.amount <= 0) fields.amount = 'must be more than 0'
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(body.paid_on || '')) fields.paid_on = 'is required'
+    if (!body.mode) fields.mode = 'is required'
+    if (Object.keys(fields).length) invalid(fields)
+    ;(db.payments ||= []).push({ id: uid(), quotation_id: q.id, amount: body.amount, paid_on: body.paid_on, mode: body.mode, reference: body.reference || '', note: body.note || '', recorded_by: user.id, created_at: now() })
+    return paymentsView(db, q)
+  }],
+  ['GET', '/quotations/:id/reminders', ({ db }, id) => reminderView(db, quote(db, id))],
+  ['PUT', '/quotations/:id/reminders', ({ db, body }, id) => {
+    const q = quote(db, id)
+    if (q.status !== 'sent') fail(409, 'not_sent', 'Reminders are for a sent quotation that is not yet answered')
+    ;(db.reminders ||= {})[q.id] = { enabled: !!body.enabled, every_days: +body.every_days || 3, max_count: +body.max_count || 3, set_at: now() }
+    return reminderView(db, q)
   }],
   ['POST', '/quotations/:id/accept', ({ db, user }, id) => {
     const q = quote(db, id)
