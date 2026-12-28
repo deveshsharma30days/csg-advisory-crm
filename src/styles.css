@@ -372,6 +372,7 @@ td.row-actions .btn { margin-left: 0; }
 @media (max-width: 1180px) {
   .with-panel.open { grid-template-columns: minmax(0, 1fr); }
   .panel { position: static; height: auto; border-left: 0; border-top: 1px solid var(--line); }
+  .card.flush { overflow-x: auto; }
   .qgrid { grid-template-columns: 1fr; }
   .pv { position: static; }
   .tpl-grid { grid-template-columns: 1fr; }
@@ -430,7 +431,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 .narrow > .page-head, form.narrow > .page-head { background: none; border: 0; margin: 0 0 16px; padding: 0; }
 .crumbs { font-size: 14px; margin-top: 4px; }
 .with-panel { margin: -26px -30px -48px; }
-.with-panel.open { grid-template-columns: minmax(0, 1fr) 350px; }
+@media (min-width: 1181px) { .with-panel.open { grid-template-columns: minmax(0, 1fr) 350px; } }
 .panel-main { padding: 26px 30px 48px; }
 .panel { top: -26px; padding: 22px 24px; }
 .fbar { top: -26px; }
@@ -774,3 +775,6 @@ ol.steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
 .news-item:first-of-type { border-top: 0; }
 @media (max-width: 900px) { .tpl-grid.four { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 640px) { .tpl-grid.four { grid-template-columns: 1fr; } .tpl-grid.four .tpl-shot iframe { transform: scale(0.45); } }
+
+/* tab rows: every tab stays visible on a computer screen instead of hiding off the right edge */
+@media (min-width: 761px) { .tabs { flex-wrap: wrap; row-gap: 0; overflow-x: visible; } }
