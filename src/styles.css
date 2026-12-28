@@ -778,3 +778,13 @@ ol.steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
 
 /* tab rows: every tab stays visible on a computer screen instead of hiding off the right edge */
 @media (min-width: 761px) { .tabs { flex-wrap: wrap; row-gap: 0; overflow-x: visible; } }
+
+/* board: one column per status however many statuses the server sends (a 7th used to drop to a second row, out of reach) */
+.board { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(252px, 1fr); }
+@media (max-width: 760px) { .board { grid-template-columns: none; grid-auto-columns: 84vw; } }
+/* leads list on a medium window: the lead panel slides over from the right instead of dropping below the board */
+@media (min-width: 761px) and (max-width: 1180px) {
+  /* room to slide the last column or table column out from under the panel */
+  .with-panel.open:has(.panel.sheet) .board, .with-panel.open:has(.panel.sheet) .table-wrap { padding-right: 350px; }
+  .panel.sheet { position: fixed; top: 0; right: 0; bottom: 0; width: min(350px, 92vw); height: auto; z-index: 24; border-top: 0; border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(16, 24, 40, 0.14); overflow-y: auto; }
+}
