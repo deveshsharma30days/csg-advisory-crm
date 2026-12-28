@@ -765,3 +765,12 @@ ol.steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
 .pay-table td, .pay-table th { font-size: 13px; }
 @media (max-width: 640px) { .pay-tiles { grid-template-columns: 1fr; } }
 .confirm-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; background: var(--bg); }
+
+/* newsletters */
+.tpl-grid.four { grid-template-columns: repeat(4, 1fr); }
+.tpl-grid.four .tpl-shot { height: 330px; }
+.tpl-grid.four .tpl-shot iframe { width: 680px; height: 1000px; transform: scale(0.345); }
+.news-item { border-top: 1px solid var(--line); padding: 4px 0 14px; }
+.news-item:first-of-type { border-top: 0; }
+@media (max-width: 900px) { .tpl-grid.four { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .tpl-grid.four { grid-template-columns: 1fr; } .tpl-grid.four .tpl-shot iframe { transform: scale(0.45); } }

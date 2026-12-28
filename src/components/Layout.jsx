@@ -19,6 +19,7 @@ const ICONS = {
   mail: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z|m3 7 9 6 9-6',
   admin: 'M4 6h10|M18 6h2|M4 12h4|M12 12h8|M4 18h12|M16 4v4|M10 10v4|M18 16v4',
   alert: 'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z|M12 9v4|M12 17h.01',
+  news: 'M4 4h13v16H6a2 2 0 0 1-2-2z|M17 9h3v9a2 2 0 0 1-2 2|M8 8h5|M8 12h5|M8 16h5',
   out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4|m16 17 5-5-5-5|M21 12H9',
 }
 
@@ -76,6 +77,7 @@ export default function Layout() {
     ['/', 'home', 'My day'],
     ['/leads', 'leads', 'Leads'],
     ['/quotations', 'quotes', 'Quotations'],
+    ['/newsletters', 'news', 'Newsletters'],
     ['/tasks', 'tasks', 'Tasks'],
     ['/escalations', 'alert', 'Escalations'],
     ['/import', 'import', 'Import from Excel'],
@@ -131,6 +133,11 @@ export default function Layout() {
         {QUOTE_STATUSES.slice(2, 5).map((s) => (
           <Item key={s} to={`/quotations?status=${s}`}><span className="shape sq g" />{label(s)}</Item>
         ))}
+
+        <div className="side-label">Newsletters</div>
+        <Item to="/newsletters">All newsletters</Item>
+        <Item to="/newsletters?status=draft"><span className="shape sq" />Drafts</Item>
+        <Item to="/newsletters?status=sent"><span className="shape sq g" />Sent</Item>
 
         {isAdmin && (
           <>
