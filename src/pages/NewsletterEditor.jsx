@@ -87,10 +87,17 @@ export default function NewsletterEditor() {
                 <summary>Subject and title</summary>
                 <label>Subject of the email<input value={form.subject} maxLength={150} onChange={set('subject')} /></label>
                 <label>Title in the newsletter<input value={form.title} maxLength={200} onChange={set('title')} /></label>
+                <label>Name of the newsletter<input value={form.name || ''} placeholder="CSG Advisory Insights" maxLength={80} onChange={set('name')} /></label>
                 <div className="row">
                   <label>Issue<input value={form.issue} placeholder="January 2027" maxLength={60} onChange={set('issue')} /></label>
                   <label>Colours<select value={form.look} onChange={set('look')}>{Object.entries(NEWS_LOOKS).map(([k, name]) => <option key={k} value={k}>{name}</option>)}</select></label>
                 </div>
+              </details>
+              <details open={!!form.hero}>
+                <summary>Cover picture</summary>
+                <label>Link to the picture<input value={form.hero || ''} placeholder="https://" onChange={set('hero')} /></label>
+                <label>What it shows, for readers whose mail hides pictures<input value={form.heroAlt || ''} maxLength={150} onChange={set('heroAlt')} /></label>
+                <p className="hint">{urlHint(form.hero) || 'The picture must already be on the internet, such as on the CSG website: an email cannot carry a file from your computer yet. About 1280 pixels wide looks best.'}</p>
               </details>
               <details open>
                 <summary>Opening</summary>
@@ -108,17 +115,24 @@ export default function NewsletterEditor() {
                       <label>Link label<input value={a.l} placeholder="Read more" maxLength={60} onChange={setArticle(i, 'l')} /></label>
                       <label>Link<input value={a.u} placeholder="https://" onChange={setArticle(i, 'u')} /></label>
                     </div>
-                    {urlHint(a.u) && <p className="hint">{urlHint(a.u)}</p>}
+                    <label>Picture link<input value={a.img || ''} placeholder="https://" onChange={setArticle(i, 'img')} /></label>
+                    {(urlHint(a.u) || urlHint(a.img)) && <p className="hint">{urlHint(a.u) || urlHint(a.img)}</p>}
                     <button type="button" className="btn btn-sm" onClick={() => setForm({ ...form, articles: form.articles.filter((_, j) => j !== i) })}>Remove this item</button>
                   </div>
                 ))}
-                <button type="button" className="btn" disabled={form.articles.length >= 12} onClick={() => setForm({ ...form, articles: [...form.articles, { t: '', p: '', l: '', u: '' }] })}>+ Add a news item</button>
+                <button type="button" className="btn" disabled={form.articles.length >= 12} onClick={() => setForm({ ...form, articles: [...form.articles, { t: '', p: '', l: '', u: '', img: '' }] })}>+ Add a news item</button>
               </details>
               <details open={!!form.dates}>
                 <summary>Due dates</summary>
                 <label>Heading<input value={form.datesT} placeholder="Due this month" maxLength={100} onChange={set('datesT')} /></label>
                 <label>Dates, one per line<textarea className="tall" value={form.dates} placeholder={'7 | TDS deposit | All deductors'} onChange={set('dates')} /></label>
                 <p className="hint">Each line: date | what is due | who it applies to. Leave the box empty for no table.</p>
+              </details>
+              <details open={!!form.tip}>
+                <summary>Tip box</summary>
+                <label>Heading<input value={form.tipT || ''} placeholder="Advisor’s tip" maxLength={80} onChange={set('tipT')} /></label>
+                <label>Text<textarea value={form.tip || ''} onChange={set('tip')} /></label>
+                <p className="hint">A highlighted box after the news. Leave the text empty for no box.</p>
               </details>
               <details open={!!form.btnL}>
                 <summary>Button</summary>
@@ -132,6 +146,7 @@ export default function NewsletterEditor() {
                 <summary>Closing and footer</summary>
                 <label>Closing lines<textarea value={form.closing} onChange={set('closing')} /></label>
                 <label>Signed by<input value={form.sign} maxLength={100} onChange={set('sign')} /></label>
+                <label>Links at the bottom, one per line<textarea value={form.links || ''} placeholder={'LinkedIn | https://\nWebsite | https://'} onChange={set('links')} /></label>
                 <label>Small print at the bottom<textarea value={form.footer} onChange={set('footer')} /></label>
                 <p className="hint">The company name, address and contacts under it come from Quotation settings.</p>
               </details>

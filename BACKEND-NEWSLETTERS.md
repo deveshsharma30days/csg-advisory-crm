@@ -35,9 +35,9 @@ A newsletter:
   accept any short text, so a new template needs no backend change.
 - `content` is a JSON object the frontend owns. Please store it as it comes
   and do not check its fields (limit: 200 KB). Its keys today: `tpl`, `look`,
-  `subject`, `issue`, `title`, `greet`, `intro`, `articles` (list of
-  `{ t, p, l, u }`), `datesT`, `dates`, `btnL`, `btnU`, `closing`, `sign`,
-  `footer`.
+  `name`, `subject`, `issue`, `title`, `hero`, `heroAlt`, `greet`, `intro`,
+  `articles` (list of `{ t, p, l, u, img }`), `datesT`, `dates`, `tipT`, `tip`,
+  `btnL`, `btnU`, `closing`, `sign`, `links`, `footer`.
 - `subject` and `title` are copies of the same keys in `content`, for the list.
 
 | Call | Body | Answer |
@@ -81,6 +81,20 @@ POST /newsletters/{id}/send
   "Unsubscribe", so an agent needs a place to tick it.
 - A timeline entry on each lead, `newsletter_sent` with
   `{ newsletter_id, subject }`, would be useful but can wait.
+
+## Part 3: pictures (small, useful early)
+
+A newsletter has a cover picture and a picture per story. Today the agent can
+only give a link to a picture that is already on the internet. To let them
+upload one:
+
+```
+POST /newsletter-images      multipart, field "file" (JPEG or PNG, up to 2 MB)
+  -> 201 { "url": "https://.../abc.jpg" }
+```
+
+The link must open without signing in, because the client's mail program
+loads it, and it must keep working after the newsletter is sent.
 
 ## Questions
 

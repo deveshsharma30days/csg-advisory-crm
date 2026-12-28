@@ -769,7 +769,7 @@ ol.steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
 /* newsletters */
 .tpl-grid.four { grid-template-columns: repeat(4, 1fr); }
 .tpl-grid.four .tpl-shot { height: 330px; }
-.tpl-grid.four .tpl-shot iframe { width: 680px; height: 1000px; transform: scale(0.345); }
+.tpl-grid.four .tpl-shot iframe { width: 680px; height: 1150px; transform: scale(0.295); }
 .news-item { border-top: 1px solid var(--line); padding: 4px 0 14px; }
 .news-item:first-of-type { border-top: 0; }
 @media (max-width: 900px) { .tpl-grid.four { grid-template-columns: repeat(2, 1fr); } }
