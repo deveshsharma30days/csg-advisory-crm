@@ -3,7 +3,7 @@ import { api, saveBlob } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { ErrorBox, Field, Modal } from './ui.jsx'
 import { fmtDate, fmtDateTime } from '../lib/format.js'
-import { STATE_TEXT, clearFiled, daysText, filingOf, isPlaceholder, noteReminder, setFiled, today } from '../lib/complianceApi.js'
+import { STATE_TEXT, addDays, clearFiled, daysText, filingOf, isPlaceholder, noteReminder, setFiled, today } from '../lib/complianceApi.js'
 import { mailCtx, reminderEml, reminderText, renderReminder, startReminder } from '../lib/reminderMail.js'
 import { copyRich, mailPage } from '../quote/render.js'
 
@@ -26,12 +26,13 @@ export function FilingCard({ lead, form }) {
         <>
           <dl className="facts">
             <div><dt>{form.dueLabel}</dt><dd>{fmtDate(filing.due_on)}</dd></div>
+            {form.consentDays && <div><dt>Auditor’s consent by</dt><dd>{fmtDate(addDays(filing.incorporated_on, form.consentDays))}</dd></div>}
             <div><dt>{filing.state === 'filed' ? 'Result' : 'Time left'}</dt><dd className={filing.state === 'overdue' ? 'danger-text' : ''}>{daysText(filing)}</dd></div>
             <div><dt>Filed on</dt><dd>{filing.filed_on ? fmtDate(filing.filed_on) : 'Not filed yet'}</dd></div>
             {filing.srn && <div><dt>SRN</dt><dd>{filing.srn}</dd></div>}
             <div><dt>Client reminded</dt><dd>{last ? `${fmtDateTime(last.at)}${filing.reminders.length > 1 ? ` (${filing.reminders.length} times)` : ''}` : 'Not yet'}</dd></div>
           </dl>
-          <p className="muted small">{form.days} days from incorporation ({fmtDate(filing.incorporated_on)}).{isPlaceholder && ' The filed date and reminders are kept in this browser until the server stores them.'}</p>
+          <p className="muted small">{form.days} days from incorporation ({fmtDate(filing.incorporated_on)}).{form.consentDays ? ` The auditor’s consent is counted as ${form.consentDays} days from incorporation.` : ''}{isPlaceholder && ' The filed date and reminders are kept in this browser until the server stores them.'}</p>
           <div className="choice">
             {open && <button className="btn btn-primary" onClick={() => setModal('remind')}>Remind the client</button>}
             <button className="btn" onClick={() => setModal('filed')}>{filing.filed_on ? 'Change the filed date' : 'Mark as filed'}</button>

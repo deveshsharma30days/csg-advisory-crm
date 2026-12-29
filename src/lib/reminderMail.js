@@ -84,7 +84,7 @@ export function renderReminder(form, mail, lead, filing, ctx, mode = 'doc') {
 <tr><td style="padding:24px 28px 6px;">
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#f9fafb;border:1px solid #e4e7ec;border-left:4px solid ${tone};width:100%;"><tr><td style="padding:12px 16px;">
 <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:${tone};font-weight:700;margin-bottom:6px;">${esc(form.title)} · ${esc(daysText(filing))}</div>
-<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:13px;">${fact('Company', lead.company)}${lead.entity_id ? fact('CIN', lead.entity_id) : ''}${fact('Incorporated on', fmtDate(filing.incorporated_on))}${fact(form.dueLabel, fmtDate(filing.due_on))}</table>
+<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:13px;">${fact('Company', lead.company)}${lead.entity_id ? fact('CIN', lead.entity_id) : ''}${fact('Incorporated on', fmtDate(filing.incorporated_on))}${form.consentDays ? fact('Auditor’s consent by', fmtDate(addDays(filing.incorporated_on, form.consentDays))) : ''}${fact(form.dueLabel, fmtDate(filing.due_on))}</table>
 </td></tr></table>
 ${mail.message.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean).map(para).join('')}
 </td></tr>
