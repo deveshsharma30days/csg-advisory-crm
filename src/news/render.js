@@ -191,8 +191,8 @@ export function newsText(f, ctx) {
 
 // ---- Outlook file (.eml): opens as a new, unsent email. The recipients go
 // into Bcc, so they do not see each other's addresses.
-const b64utf8 = (str) => { const b = new TextEncoder().encode(str); let out = ''; for (let i = 0; i < b.length; i += 0x8000) out += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(out) }
-const wrap76 = (x) => x.replace(/(.{76})/g, '$1\r\n')
+export const b64utf8 = (str) => { const b = new TextEncoder().encode(str); let out = ''; for (let i = 0; i < b.length; i += 0x8000) out += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(out) }
+export const wrap76 = (x) => x.replace(/(.{76})/g, '$1\r\n')
 export function newsEml(f, ctx, bcc = []) {
   const subject = newsSubject(f)
   const html = newsPage(renderNewsletter(f, ctx, 'eml'), subject)

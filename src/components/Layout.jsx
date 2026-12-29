@@ -20,6 +20,7 @@ const ICONS = {
   admin: 'M4 6h10|M18 6h2|M4 12h4|M12 12h8|M4 18h12|M16 4v4|M10 10v4|M18 16v4',
   alert: 'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z|M12 9v4|M12 17h.01',
   news: 'M4 4h13v16H6a2 2 0 0 1-2-2z|M17 9h3v9a2 2 0 0 1-2 2|M8 8h5|M8 12h5|M8 16h5',
+  due: 'M5 5h14v15H5z|M5 10h14|M9 3v4|M15 3v4|M12 13v3l2 1',
   out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4|m16 17 5-5-5-5|M21 12H9',
 }
 
@@ -79,6 +80,7 @@ export default function Layout() {
     ['/quotations', 'quotes', 'Quotations'],
     ['/newsletters', 'news', 'Newsletters'],
     ['/tasks', 'tasks', 'Tasks'],
+    ['/due-dates', 'due', 'Due dates'],
     ['/escalations', 'alert', 'Escalations'],
     ['/import', 'import', 'Import from Excel'],
     ['/outlook', 'mail', 'My Outlook'],
@@ -97,7 +99,7 @@ export default function Layout() {
       <nav className="rail" aria-label="Main">
         <div className="rail-logo" title="CSG Advisory CRM">C</div>
         {rail.map(([to, icon, text]) => (
-          <NavLink key={to} to={to} end={to === '/'} className={`rail-link ${['/escalations', '/import', '/outlook', '/admin/users'].includes(to) ? 'm-hide' : ''}`} title={text} aria-label={text}>
+          <NavLink key={to} to={to} end={to === '/'} className={`rail-link ${['/escalations', '/import', '/outlook', '/admin/users', '/due-dates'].includes(to) ? 'm-hide' : ''}`} title={text} aria-label={text}>
             <I d={ICONS[icon]} />
             {to === '/tasks' && counts.overdue > 0 && <span className="rail-badge">{counts.overdue}</span>}
             {to === '/escalations' && escalated > 0 && <span className="rail-badge">{escalated}</span>}
@@ -120,6 +122,7 @@ export default function Layout() {
         <Item to="/tasks" count={counts.myTasks} alert={counts.overdue > 0}><span className="shape ring" />My open tasks</Item>
         <Item to="/escalations" count={escalated} alert><span className="shape bang" />Escalations</Item>
         <Item to="/leads?view=table&assigned_to=none" ><span className="shape tri" />Not assigned</Item>
+        <Item to="/due-dates"><span className="shape ring" />INC-20A due dates</Item>
 
         <div className="side-label">Leads by status</div>
         <Item to="/leads">All leads</Item>

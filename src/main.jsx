@@ -15,6 +15,7 @@ const Quotations = lazy(() => import('./pages/Quotations.jsx'))
 const QuotationEditor = lazy(() => import('./pages/QuotationEditor.jsx'))
 const Newsletters = lazy(() => import('./pages/Newsletters.jsx'))
 const NewsletterEditor = lazy(() => import('./pages/NewsletterEditor.jsx'))
+const DueDates = lazy(() => import('./pages/DueDates.jsx'))
 const Escalations = lazy(() => import('./pages/Escalations.jsx'))
 const Outlook = lazy(() => import('./pages/Outlook.jsx'))
 const Portal = lazy(() => import('./pages/Portal.jsx'))
@@ -91,6 +92,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="/quotations/:id" element={<QuotationEditor />} />
             <Route path="/newsletters" element={<Newsletters />} />
             <Route path="/newsletters/:id" element={<NewsletterEditor />} />
+            <Route path="/due-dates" element={<DueDates />} />
             <Route path="/escalations" element={<Escalations />} />
             <Route path="/outlook" element={<Outlook />} />
             <Route path="/admin/users" element={<AdminOnly><Users /></AdminOnly>} />

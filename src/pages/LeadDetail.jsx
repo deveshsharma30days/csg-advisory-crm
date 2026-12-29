@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, isMock } from '../api/client.js'
+import { Inc20aCard } from '../components/Inc20a.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { EscalateModal, EscalationItem, ResolveModal } from '../components/Escalations.jsx'
 import LeadDocuments from '../components/LeadDocuments.jsx'
@@ -238,6 +239,7 @@ export default function LeadDetail() {
                 {l.profile_url && <div><dt>Profile</dt><dd><a href={l.profile_url} target="_blank" rel="noreferrer">Open link</a></dd></div>}
               </dl>
             </section>
+            <Inc20aCard lead={l} />
             <section className="card flush">
               <div className="card-head"><h2>Contacts</h2><Link to={`/leads/${id}/edit`} className="small">Edit</Link></div>
               <table>
