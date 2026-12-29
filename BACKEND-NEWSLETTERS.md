@@ -1,5 +1,16 @@
 # Newsletters: what the frontend needs from the backend
 
+> **Status, 29 Dec 2026.** Part 1 is built on the server and the front end now
+> uses it, as the backend described it (not exactly as written below):
+> `subject` (required, 300), `html`, `text`, `content`; list without
+> html/text/content; PATCH replaces `content` whole; delete and edit on drafts
+> only (409 `already_sent`); `POST /newsletters/{id}/mark-sent` takes no body;
+> only admins write. The template is kept in `content.tpl`, and who it went to
+> in `content.sent`, saved just before mark-sent. Parts 2 (sending) and 3
+> (picture upload) are not built; the front end does not call them.
+> Backend's decisions for part 2: one mail per person, not Bcc; unsubscribe is
+> saved against the email address, not the contact or the lead.
+
 The CRM now has a Newsletters page: an agent picks a template, changes the
 wording, chooses who gets it and sends it. The templates and the email layout
 are made in the frontend, as with quotations. The backend only stores the

@@ -351,6 +351,22 @@ function markSent(db, user, q) {
   log(db, q.lead_id, user, resent ? 'quotation_resent' : 'quotation_sent', { ...quoteData(q), to: email.to })
 }
 
+const newsOf = (db, id) => (db.newsletters ||= []).find((n) => n.id === id) || fail(404, 'not_found', 'No such newsletter')
+const newsView = (db, n) => ({ ...n, sender_name: nameOf(db, n.sent_by), creator_name: nameOf(db, n.created_by) })
+function newsCheck(body, isNew) {
+  onlyFields(body, ['subject', 'html', 'text', 'content'])
+  const f = {}
+  if (isNew || 'subject' in body) {
+    const s = typeof body.subject === 'string' ? body.subject.trim() : ''
+    if (!s) f.subject = 'is required'
+    else if (s.length > 300 || /[\r\n]/.test(s)) f.subject = 'must be one line of up to 300 characters'
+  }
+  if ('html' in body && (typeof body.html !== 'string' || body.html.length > 5000000)) f.html = 'is too long'
+  if ('text' in body && (typeof body.text !== 'string' || body.text.length > 200000)) f.text = 'is too long'
+  if ('content' in body && (typeof body.content !== 'object' || body.content === null || Array.isArray(body.content))) f.content = 'must be an object'
+  if (Object.keys(f).length) invalid(f)
+}
+
 const routes = [
   ['POST', '/auth/logout', ({ db, token }) => void delete db.sessions[token]],
   ['GET', '/auth/me', ({ user }) => sessionUser(user)],
@@ -614,6 +630,46 @@ const routes = [
     db.escalations.push(e)
     log(db, id, user, 'escalation_raised', { escalation_id: e.id, assignee: nameOf(db, l.assigned_to) })
     return [201, escalationView(db, e)]
+  }],
+  // Newsletters: saved only, the server does not email anyone yet.
+  ['GET', '/newsletters', ({ db, query: q }) => {
+    if (q.status && !['draft', 'sent'].includes(q.status)) fail(400, 'bad_request', 'status has an invalid value')
+    const list = (db.newsletters ||= []).filter((n) => !q.status || n.status === q.status).sort(byNewest)
+      .map(({ html, text, content, ...n }) => newsView(db, n))
+    return page(list, q)
+  }],
+  ['POST', '/newsletters', (ctx) => {
+    admin(ctx)
+    const { db, user, body } = ctx
+    newsCheck(body, true)
+    const n = { id: uid(), subject: body.subject.trim(), html: body.html || '', text: body.text || '', content: body.content || {}, status: 'draft', sent_at: null, sent_by: null, created_by: user.id, created_at: now(), updated_at: now() }
+    ;(db.newsletters ||= []).push(n)
+    return [201, newsView(db, n)]
+  }],
+  ['GET', '/newsletters/:id', ({ db }, id) => newsView(db, newsOf(db, id))],
+  ['PATCH', '/newsletters/:id', (ctx, id) => {
+    admin(ctx)
+    const { db, body } = ctx
+    const n = newsOf(db, id)
+    if (n.status === 'sent') fail(409, 'already_sent', 'This newsletter is already sent')
+    newsCheck(body, false)
+    if ('subject' in body) n.subject = body.subject.trim()
+    for (const k of ['html', 'text', 'content']) if (k in body) n[k] = body[k]
+    n.updated_at = now()
+    return newsView(db, n)
+  }],
+  ['DELETE', '/newsletters/:id', (ctx, id) => {
+    admin(ctx)
+    const n = newsOf(ctx.db, id)
+    if (n.status === 'sent') fail(409, 'already_sent', 'This newsletter is already sent')
+    ctx.db.newsletters = ctx.db.newsletters.filter((x) => x.id !== id)
+  }],
+  ['POST', '/newsletters/:id/mark-sent', (ctx, id) => {
+    admin(ctx)
+    const n = newsOf(ctx.db, id)
+    if (n.status === 'sent') fail(409, 'already_sent', 'This newsletter is already sent')
+    Object.assign(n, { status: 'sent', sent_at: now(), sent_by: ctx.user.id, updated_at: now() })
+    return newsView(ctx.db, n)
   }],
   ['GET', '/escalations', ({ db, user, query: q }) => {
     if (q.status && !['open', 'resolved'].includes(q.status)) fail(400, 'bad_request', 'status has an invalid value')

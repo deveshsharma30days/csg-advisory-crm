@@ -15,7 +15,7 @@ const MAX_PER_EMAIL = 450
 export default function NewsletterEditor() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { isAdmin } = useAuth()
   const [n, setN] = useState(null)
   const [form, setForm] = useState(null)
   const [settings, setSettings] = useState(null)
@@ -33,27 +33,42 @@ export default function NewsletterEditor() {
   const ctx = useMemo(() => newsCtx(settings || {}), [settings])
   const dirty = n && form && JSON.stringify(form) !== JSON.stringify(n.content)
   const sent = n?.status === 'sent'
+  // Agents may read; only admins write, send or delete. A sent one is read-only for everyone.
+  const locked = sent || !isAdmin
   const page = useMemo(() => (form ? newsPage(renderNewsletter(form, ctx), newsSubject(form)) : ''), [form, ctx])
 
   // Leaving with unsaved wording asks first.
   useEffect(() => {
-    if (!dirty) return
+    if (!dirty || !isAdmin) return
     const ask = (e) => { e.preventDefault(); e.returnValue = '' }
     window.addEventListener('beforeunload', ask)
     return () => window.removeEventListener('beforeunload', ask)
-  }, [dirty])
+  }, [dirty, isAdmin])
 
   if (error) return <><ErrorBox error={error} /><p><Link to="/newsletters">Back to newsletters</Link></p></>
   if (!n || !form) return <p className="muted">Loading…</p>
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const setArticle = (i, k) => (e) => setForm({ ...form, articles: form.articles.map((a, j) => (j === i ? { ...a, [k]: e.target.value } : a)) })
-  const save = () => (dirty ? saveNewsletter(id, form).then((x) => { setN(x); return x }) : Promise.resolve(n))
-  const run = (fn) => Promise.resolve().then(fn).catch((e) => say(e.message || 'That did not work. Try again.'))
+  const save = () => {
+    if (!newsSubject(form).trim()) return Promise.reject(new Error('Write a subject first. The server does not keep a newsletter without one.'))
+    return dirty ? saveNewsletter(id, form, ctx).then((x) => { setN(x); return x }) : Promise.resolve(n)
+  }
+  // Someone else sent or removed it meanwhile: show it as it is now.
+  const reload = () => getNewsletter(id).then((x) => { setN(x); setForm(x.content) }).catch(setError)
+  const problem = (e) => {
+    if (e.code === 'already_sent') { reload(); return 'This newsletter was already sent, so it can no longer be changed.' }
+    if (e.code === 'forbidden') return 'Only an admin can do this.'
+    if (e.code === 'too_large') return 'This newsletter is too large for the server (10 MB). Shorten it or use fewer pictures.'
+    if (e.fields) return Object.entries(e.fields).map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1)} ${v}`).join('. ') + '.'
+    return e.message || 'That did not work. Try again.'
+  }
+  const run = (fn) => Promise.resolve().then(fn).catch((e) => say(problem(e)))
   const copy = () => copyRich(renderNewsletter(form, ctx, 'paste'), newsText(form, ctx)).then((ok) => say(ok ? 'Copied. Paste it into a new Outlook email.' : 'The browser did not allow the copy. Use the Outlook file instead.'))
   const fileName = (newsSubject(form).replace(/[^A-Za-z0-9._-]+/g, '_') || 'newsletter') + '.eml'
   const eml = (bcc = [], part = '') => saveBlob(newsEml(form, ctx, bcc), fileName.replace(/\.eml$/, `${part}.eml`))
-  const again = () => createNewsletter({ template: form.tpl, content: form }, user).then((x) => navigate(`/newsletters/${x.id}`))
+  const again = () => createNewsletter({ template: form.tpl, content: form }, ctx).then((x) => navigate(`/newsletters/${x.id}`))
+  const went = n.content?.sent
   const urlHint = (v) => (v && !/^https?:\/\//i.test(v.trim()) ? 'Start the link with https://' : undefined)
 
   return (
@@ -62,12 +77,12 @@ export default function NewsletterEditor() {
         <div>
           <Link className="back" to="/newsletters">← Newsletters</Link>
           <h1>{form.subject || 'Newsletter'} <Tag value={n.status} /></h1>
-          <p className="crumbs">{NEWS_TEMPLATES[newsTemplateOf(form)].name}{sent ? ` · sent ${fmtDateTime(n.sent_at)} by ${n.sender_name || 'someone'} to ${n.recipients} (${n.audience})` : dirty ? ' · changes not saved yet' : ' · saved'}</p>
+          <p className="crumbs">{NEWS_TEMPLATES[newsTemplateOf(form)].name}{sent ? ` · sent ${fmtDateTime(n.sent_at)} by ${n.sender_name || 'someone'}${went ? ` to ${went.recipients} (${went.audience})` : ''}` : !isAdmin ? ` · draft by ${n.creator_name || 'an admin'}` : dirty ? ' · changes not saved yet' : ' · saved'}</p>
         </div>
       </header>
 
       <div className="qbar">
-        {sent ? <button className="main" onClick={() => run(again)}>Use again as a new draft</button> : (
+        {sent ? (isAdmin && <button className="main" onClick={() => run(again)}>Use again as a new draft</button>) : isAdmin && (
           <>
             <button disabled={!dirty} onClick={() => run(() => save().then(() => say('Saved.')))}>Save</button>
             <button className="main" onClick={() => run(() => save().then(() => setModal('send')))}>Send…</button>
@@ -76,11 +91,11 @@ export default function NewsletterEditor() {
         )}
         <button onClick={copy}>Copy for email</button>
         <button onClick={() => eml()}>Outlook file</button>
-        {!sent && <button onClick={() => setModal('delete')}>Delete</button>}
+        {!locked && <button onClick={() => setModal('delete')}>Delete</button>}
       </div>
 
-      <div className={`qgrid ${sent ? 'one' : ''}`}>
-        {!sent && (
+      <div className={`qgrid ${locked ? 'one' : ''}`}>
+        {!locked && (
           <div className="qleft">
             <form className="qf" onSubmit={(e) => e.preventDefault()}>
               <details open>
@@ -163,7 +178,7 @@ export default function NewsletterEditor() {
       {toast && <div className="toast" role="status">{toast}</div>}
       {modal === 'tpl' && <NewsTemplatePicker ctx={ctx} form={form} onClose={() => setModal('')} onPick={(tpl) => { setForm({ ...form, tpl }); setModal('') }} />}
       {modal === 'send' && <SendNews copy={copy} eml={eml} onClose={() => setModal('')}
-        record={(audience, recipients, method) => markNewsletterSent(id, { audience, recipients, method }, user).then((x) => { setN(x); setModal(''); say('Recorded as sent.') })} />}
+        record={(audience, recipients, method) => markNewsletterSent(id, form, { audience, recipients, method }, ctx).then((x) => { setN(x); setForm(x.content); setModal(''); say('Recorded as sent.') }).catch((e) => { throw { message: problem(e) } })} />}
       {modal === 'delete' && (
         <Modal title="Delete this newsletter?" onClose={() => setModal('')} footer={<><button className="btn" onClick={() => setModal('')}>Keep it</button><button className="btn btn-danger" onClick={() => run(() => deleteNewsletter(id).then(() => navigate('/newsletters')))}>Delete for good</button></>}>
           <p>This draft is removed for good and cannot be brought back.</p>
@@ -187,6 +202,8 @@ function SendNews({ copy, eml, record, onClose }) {
   const [error, setError] = useState(null)
   const [how, setHow] = useState('')
   const [copied, setCopied] = useState(false)
+  const [sure, setSure] = useState(false)
+  const [rec, setRec] = useState(false)
   const stageName = stages.find((s) => s.value === stage)?.label || stage
   const audience = who === 'all' ? 'All leads' : who === 'stage' ? `Status: ${stageName}` : who === 'sector' ? `Sector: ${sector.trim()}` : 'Typed addresses'
   const reset = (fn) => (v) => { fn(v); setFound(null); setError(null) }
@@ -236,7 +253,17 @@ function SendNews({ copy, eml, record, onClose }) {
             <button className="btn" onClick={copyList}>{copied ? 'Copied' : 'Copy the addresses, to paste into Bcc'}</button>
           </div>
           <div className="panel-label left">3. After you have pressed Send in Outlook</div>
-          <button className="btn btn-primary btn-block" onClick={() => record(audience, list.length, how || 'Sent by the agent').catch(setError)}>Record as sent</button>
+          {sure ? (
+            <div className="notice warn">
+              <strong>Record it as sent to {list.length}?</strong> This cannot be undone. Afterwards the newsletter can no longer be changed or deleted.
+              <div className="choice" style={{ marginTop: 10 }}>
+                <button className="btn btn-primary" disabled={rec} onClick={() => { setRec(true); record(audience, list.length, how || 'Sent by hand').catch((e) => { setError(e); setSure(false); setRec(false) }) }}>{rec ? 'Recording…' : 'Yes, it is sent'}</button>
+                <button className="btn" disabled={rec} onClick={() => setSure(false)}>Not yet</button>
+              </div>
+            </div>
+          ) : (
+            <button className="btn btn-primary btn-block" onClick={() => setSure(true)}>Record as sent</button>
+          )}
           <small className="muted">The CRM keeps the date, who it went to and a copy of the newsletter. A sent newsletter can no longer be changed, but it can be used again as a new draft.</small>
         </>
       )}

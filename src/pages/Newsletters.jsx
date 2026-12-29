@@ -4,7 +4,7 @@ import { api } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { Empty, ErrorBox, Modal, Pager, Tabs, Tag, useLoad } from '../components/ui.jsx'
 import { fmtDate, fmtDateTime } from '../lib/format.js'
-import { createNewsletter, isPlaceholder, listNewsletters } from '../lib/newslettersApi.js'
+import { createNewsletter, listNewsletters } from '../lib/newslettersApi.js'
 import { NEWS_TEMPLATES, newsPage, renderNewsletter, startForm } from '../news/render.js'
 
 export const newsCtx = (s = {}) => ({ company: { name: s.company_name || 'CSG Advisory', address: s.address || '', website: s.website || '', email: s.email || '', phone: s.phone || '' } })
@@ -12,13 +12,14 @@ export const newsCtx = (s = {}) => ({ company: { name: s.company_name || 'CSG Ad
 export default function Newsletters() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { isAdmin } = useAuth()
+  const [startError, setStartError] = useState(null)
   const status = params.get('status') || ''
   const offset = Number(params.get('offset')) || 0
   const [picking, setPicking] = useState(false)
   const { data, error } = useLoad(() => listNewsletters({ status, limit: 25, offset }), [status, offset])
   const settings = useLoad(() => api('GET', '/quotation-settings'), [])
-  const start = (template) => createNewsletter({ template }, user).then((n) => navigate(`/newsletters/${n.id}`))
+  const start = (template) => createNewsletter({ template }, newsCtx(settings.data)).then((n) => navigate(`/newsletters/${n.id}`)).catch((e) => { setPicking(false); setStartError(e) })
 
   return (
     <>
@@ -27,28 +28,29 @@ export default function Newsletters() {
           <h1>Newsletters</h1>
           <p className="crumbs">One email for many clients: pick a template, change the wording, choose who gets it.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setPicking(true)}>+ New newsletter</button>
+        {isAdmin && <button className="btn btn-primary" onClick={() => setPicking(true)}>+ New newsletter</button>}
       </header>
-      {isPlaceholder && <p className="notice">Newsletters are kept in this browser for now. They move to the server, for the whole team, once the backend has them.</p>}
+      {!isAdmin && <p className="notice">You can read the newsletters here. Only an admin can write, change or send one.</p>}
+      <ErrorBox error={startError} />
       <Tabs tabs={[['', 'All'], ['draft', 'Drafts'], ['sent', 'Sent']]} value={status} onChange={(s) => setParams(s ? { status: s } : {})} />
       <ErrorBox error={error} />
       {data && (
         <section className="card flush">
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Subject</th><th>Template</th><th>Status</th><th>Last changed</th><th>Sent</th><th>Sent to</th></tr></thead>
+              <thead><tr><th>Subject</th><th>Status</th><th>Written by</th><th>Last changed</th><th>Sent</th><th>Sent by</th></tr></thead>
               <tbody>
                 {data.data.map((n) => (
                   <tr key={n.id} className="row-link" tabIndex={0} onClick={() => navigate(`/newsletters/${n.id}`)} onKeyDown={(e) => e.key === 'Enter' && navigate(`/newsletters/${n.id}`)}>
-                    <td><strong>{n.subject || n.title || 'No subject yet'}</strong></td>
-                    <td>{NEWS_TEMPLATES[n.template]?.name || n.template}</td>
+                    <td><strong>{n.subject || 'No subject yet'}</strong></td>
                     <td><Tag value={n.status} /></td>
+                    <td>{n.creator_name || '—'}</td>
                     <td>{fmtDate(n.updated_at)}</td>
                     <td>{n.sent_at ? fmtDateTime(n.sent_at) : '—'}</td>
-                    <td>{n.status === 'sent' ? `${n.recipients} · ${n.audience}` : '—'}</td>
+                    <td>{n.sender_name || '—'}</td>
                   </tr>
                 ))}
-                {data.data.length === 0 && <tr><td colSpan="6"><Empty>No newsletters here. Press “New newsletter” to start one from a template.</Empty></td></tr>}
+                {data.data.length === 0 && <tr><td colSpan="6"><Empty>{isAdmin ? 'No newsletters here. Press “New newsletter” to start one from a template.' : 'No newsletters here yet.'}</Empty></td></tr>}
               </tbody>
             </table>
           </div>

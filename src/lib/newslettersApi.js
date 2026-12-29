@@ -1,59 +1,57 @@
-// Newsletters. PLACEHOLDER: the server has no newsletter endpoints yet, so
-// they are kept in this browser. Every path and field name the screens use
-// for newsletters is in this one file; when the backend's documentation
-// arrives, only this file changes. What we asked for is in
-// BACKEND-NEWSLETTERS.md:
+// Newsletters, on the server (part 1 of BACKEND-NEWSLETTERS.md, as the backend
+// built it on 29 Dec 2026). The server only saves them; it emails nobody yet.
 //
-//   GET    /newsletters?status=&limit=&offset=   -> { data, total, limit, offset }
-//   POST   /newsletters { template, content }    -> 201 Newsletter
-//   GET    /newsletters/{id}                     -> Newsletter
-//   PATCH  /newsletters/{id} { content }         -> Newsletter   (drafts only)
-//   DELETE /newsletters/{id}                     -> 204          (drafts only)
-//   POST   /newsletters/{id}/mark-sent { audience, recipients, method } -> Newsletter
+//   GET    /newsletters?status=draft|sent&limit=&offset=  -> { data, total, limit, offset }
+//                                                            newest first, no html, text or content
+//   POST   /newsletters { subject, html, text, content }  -> 201 Newsletter (a draft)
+//   GET    /newsletters/{id}                              -> Newsletter
+//   PATCH  /newsletters/{id} { subject, html, text, content } -> Newsletter (drafts only,
+//                                                            content is replaced whole)
+//   DELETE /newsletters/{id}                              -> 204 (drafts only)
+//   POST   /newsletters/{id}/mark-sent   no body          -> Newsletter (cannot be undone)
 //
-//   Newsletter: { id, template, subject, title, status: draft | sent, content,
-//                 created_by, creator_name, created_at, updated_at,
-//                 sent_at, sender_name, audience, recipients, method }
+//   Newsletter: { id, subject, status: draft | sent, html, text, content,
+//                 sent_at, sent_by, sender_name, created_by, creator_name,
+//                 created_at, updated_at }
 //
-// Finding who gets it uses the real GET /leads, which exists today.
+// Everyone signed in can list and open. Only admins create, edit, delete and
+// mark as sent (403 forbidden otherwise). Errors: 400 bad_request,
+// 404 not_found, 409 already_sent, 413 too_large, 422 validation_failed.
+//
+// "content" is ours: the editor's form. The template is content.tpl. Who it
+// went to is kept in content.sent ({ audience, recipients, method }), saved
+// just before mark-sent, because mark-sent itself takes no body.
+//
+// Not on the server yet, so not used here: sending and picture upload.
+// Finding who gets it uses GET /leads.
 import { api, qs } from '../api/client.js'
-import { startForm } from '../news/render.js'
-
-const KEY = 'csgcrm.newsletters'
-const all = () => { try { return JSON.parse(localStorage.getItem(KEY)) || [] } catch { return [] } }
-const keep = (list) => localStorage.setItem(KEY, JSON.stringify(list))
-const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8))
-const now = () => new Date().toISOString()
-const missing = () => Object.assign(new Error('This newsletter does not exist in this browser.'), { status: 404, code: 'not_found' })
-// Promises, so the screens are already written for a real server.
-const later = (fn) => new Promise((ok, fail) => { try { ok(fn()) } catch (e) { fail(e) } })
-const change = (id, fn) => later(() => {
-  const list = all()
-  const i = list.findIndex((n) => n.id === id)
-  if (i < 0) throw missing()
-  list[i] = { ...fn(list[i]), updated_at: now() }
-  keep(list)
-  return list[i]
-})
+import { newsSubject, newsText, renderNewsletter, startForm } from '../news/render.js'
 
 export const NEWS_STATUSES = ['draft', 'sent']
-export const isPlaceholder = true
+export const SUBJECT_MAX = 300
 
-export const listNewsletters = ({ status = '', limit = 25, offset = 0 } = {}) => later(() => {
-  const rows = all().filter((n) => !status || n.status === status).sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1))
-  return { data: rows.slice(offset, offset + limit), total: rows.length, limit, offset }
+// What goes to the server for one form: subject, the finished email and the form itself.
+const body = (form, ctx) => ({
+  subject: (newsSubject(form) || 'Untitled newsletter').replace(/\s+/g, ' ').trim().slice(0, SUBJECT_MAX),
+  html: renderNewsletter(form, ctx, 'paste'),
+  text: newsText(form, ctx),
+  content: form,
 })
-export const getNewsletter = (id) => later(() => { const n = all().find((x) => x.id === id); if (!n) throw missing(); return n })
-export const createNewsletter = ({ template, content }, user) => later(() => {
-  const c = content || startForm(template)
-  const n = { id: uid(), template, subject: c.subject, title: c.title, status: 'draft', content: c, created_by: user?.id || null, creator_name: user?.name || '', created_at: now(), updated_at: now(), sent_at: null, sender_name: null, audience: '', recipients: 0, method: '' }
-  keep([n, ...all()])
-  return n
-})
-export const saveNewsletter = (id, content) => change(id, (n) => ({ ...n, content, template: content.tpl, subject: content.subject, title: content.title }))
-export const deleteNewsletter = (id) => later(() => keep(all().filter((n) => n.id !== id)))
-export const markNewsletterSent = (id, { audience, recipients, method }, user) =>
-  change(id, (n) => ({ ...n, status: 'sent', sent_at: now(), sender_name: user?.name || '', audience, recipients, method }))
+
+export const listNewsletters = ({ status = '', limit = 25, offset = 0 } = {}) => api('GET', '/newsletters' + qs({ status, limit, offset }))
+export const getNewsletter = (id) => api('GET', `/newsletters/${id}`)
+export const createNewsletter = ({ template, content }, ctx) => {
+  const form = { ...(content || startForm(template)) }
+  delete form.sent
+  return api('POST', '/newsletters', body(form, ctx))
+}
+export const saveNewsletter = (id, form, ctx) => api('PATCH', `/newsletters/${id}`, body(form, ctx))
+export const deleteNewsletter = (id) => api('DELETE', `/newsletters/${id}`)
+// Keeps who it went to with the draft, then marks it sent. Cannot be undone.
+export const markNewsletterSent = async (id, form, sent, ctx) => {
+  await api('PATCH', `/newsletters/${id}`, body({ ...form, sent }, ctx))
+  return api('POST', `/newsletters/${id}/mark-sent`)
+}
 
 // ---- who gets it -------------------------------------------------------------
 const MAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/
