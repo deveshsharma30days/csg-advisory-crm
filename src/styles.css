@@ -800,3 +800,7 @@ ol.steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
 .pw-wrap input { width: 100%; padding-right: 40px; }
 .pw-eye { position: absolute; top: 0; right: 0; bottom: 0; width: 38px; border: 0; background: none; color: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 8px; }
 .pw-eye:hover, .pw-eye[aria-pressed='true'] { color: var(--ink); }
+/* leads: bulk assigning */
+.bulk-bar { flex-wrap: wrap; }
+.bulk-hint { margin: 0 0 10px; font-size: 13px; }
+.bulk-hint .auth-link { font-size: inherit; }

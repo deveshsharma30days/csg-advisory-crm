@@ -24,6 +24,16 @@ It is not yet clear which part she finds broken. What exists and what changed:
   text. Now an admin can change it there too. Done locally, not live.
 - An agent cannot assign leads. That is the server's rule, not a fault.
 
+Devesh, 29 Dec: he thinks she means assigning many leads at once. That
+existed only for the 25 leads on one page of the table, and ticks were lost
+when turning the page. Done locally, not live:
+
+- Ticks stay while turning pages.
+- "Select all N leads that match" picks every lead of the current filters
+  (up to 5000), so one Excel import can be handed over in one go.
+- More than 500 leads are sent in batches of 500, the server's limit.
+- On the board, admins see a line that leads to the table for this.
+
 Found on 29 Dec: the live site runs an older build. It does not have the fix
 of 28 Dec for the lead page, where on a medium-width window the right panel
 (which holds "Assigned to") was squeezed and cut off. That fix is on GitHub

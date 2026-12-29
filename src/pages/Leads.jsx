@@ -114,6 +114,9 @@ export default function Leads() {
         {filters.import_id && <p className="notice">Showing the leads of one Excel import.</p>}
         <ErrorBox error={error} />
 
+        {view === 'kanban' && isAdmin && (
+          <p className="muted bulk-hint">To give many leads to one person at once, <button className="auth-link" onClick={() => set({ view: 'table', offset: '' })}>open the table</button> and tick them.</p>
+        )}
         {view === 'kanban' ? (
           <Board filters={filters} tick={tick} selected={selected} onSelect={setSelected} onMoved={refresh} />
         ) : (
@@ -200,32 +203,61 @@ function Table({ filters, offset, tick, selected, onSelect, onPage, people, onAs
   const navigate = useNavigate()
   const key = JSON.stringify(filters)
   const { data, error } = useLoad(() => api('GET', '/leads' + qs({ ...forApi(filters), limit: 25, offset })), [key, offset, tick])
-  const [picked, setPicked] = useState([]) // lead ids on this page
+  const [picked, setPicked] = useState([]) // lead ids, kept while turning pages
   const [assign, setAssign] = useState(false)
   const [done, setDone] = useState('')
-  useEffect(() => setPicked([]), [key, offset])
+  const [gather, setGather] = useState(null) // { got, of } while collecting every matching lead
+  const [gatherError, setGatherError] = useState(null)
+  useEffect(() => { setPicked([]); setGatherError(null) }, [key])
   if (error && !data) return <ErrorBox error={error} />
   if (!data) return <p className="muted">Loading…</p>
   const ids = data.data.map((l) => l.id)
-  const chosen = picked.filter((id) => ids.includes(id))
-  const all = ids.length > 0 && chosen.length === ids.length
+  const chosen = picked
+  const all = ids.length > 0 && ids.every((id) => chosen.includes(id))
   const toggle = (id) => setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id])
+  const togglePage = () => setPicked(all ? chosen.filter((id) => !ids.includes(id)) : [...new Set([...chosen, ...ids])])
+  // Every lead that matches the filters, not only this page: asked for 100 at a time.
+  const pickEvery = async () => {
+    setGatherError(null)
+    const found = []
+    try {
+      for (let at = 0, of = data.total; at < of && at < MAX_PICK; at += 100) {
+        setGather({ got: found.length, of: Math.min(of, MAX_PICK) })
+        const page = await api('GET', '/leads' + qs({ ...forApi(filters), limit: 100, offset: at }))
+        of = page.total
+        found.push(...page.data.map((l) => l.id))
+        if (page.data.length === 0) break
+      }
+      setPicked([...new Set(found)].slice(0, MAX_PICK))
+    } catch (err) {
+      setGatherError(err)
+    } finally {
+      setGather(null)
+    }
+  }
   return (
     <>
       {done && <p className="notice ok" role="status">{done}</p>}
       {people && chosen.length > 0 && (
         <div className="bulk-bar">
           <strong>{chosen.length} selected</strong>
-          <button className="btn btn-sm btn-primary" onClick={() => setAssign(true)}>Assign to…</button>
-          <button className="btn btn-sm" onClick={() => setPicked([])}>Clear</button>
+          <button className="btn btn-sm btn-primary" disabled={!!gather} onClick={() => setAssign(true)}>Assign to…</button>
+          {data.total > chosen.length && data.total > ids.length && (
+            <button className="btn btn-sm" disabled={!!gather} onClick={pickEvery}>
+              {gather ? `Selecting… ${gather.got} of ${gather.of}` : `Select all ${Math.min(data.total, MAX_PICK)} leads that match`}
+            </button>
+          )}
+          <button className="btn btn-sm" disabled={!!gather} onClick={() => setPicked([])}>Clear</button>
+          {data.total > MAX_PICK && <span className="muted">At most {MAX_PICK} at a time. Narrow the filters for the rest.</span>}
         </div>
       )}
+      {gatherError && <ErrorBox error={gatherError} />}
       <section className="card flush">
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                {people && <th className="pick"><input type="checkbox" aria-label="Select all on this page" checked={all} onChange={() => setPicked(all ? [] : ids)} /></th>}
+                {people && <th className="pick"><input type="checkbox" aria-label="Select all on this page" checked={all} onChange={togglePage} /></th>}
                 <th>#</th><th>Company</th><th>Main contact</th><th>Type</th><th>Sector</th><th>Source</th><th>Added</th><th>Assigned to</th><th>Status</th><th aria-label="Open" />
               </tr>
             </thead>
@@ -263,26 +295,36 @@ function Table({ filters, offset, tick, selected, onSelect, onPage, people, onAs
   )
 }
 
-// Gives the selected leads to one person, or to nobody. All or nothing.
+// Gives the selected leads to one person, or to nobody. The server takes up to
+// 500 leads in one request, and each request is all or nothing; more than 500
+// go in batches, one after another.
+const BATCH = 500
+const MAX_PICK = 5000
 function AssignModal({ ids, people, onClose, onDone }) {
   const [to, setTo] = useState('')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const n = (count) => `${count} lead${count === 1 ? '' : 's'}`
-  const send = (user_id) => {
+  const send = async (user_id) => {
     setBusy(true)
     setError(null)
-    api('PUT', '/leads/assignee', { lead_ids: ids, user_id })
-      .then((r) => {
-        const name = people.find((u) => u.id === user_id)?.name
-        const first = user_id ? `${r.assigned} assigned` : `${r.assigned} unassigned`
-        const rest = r.unchanged ? `, ${r.unchanged} already ${user_id ? `with ${name}` : 'with nobody'}` : user_id ? ` to ${name}` : ''
-        onDone(first + rest + '.')
-      })
-      .catch((err) => {
-        setBusy(false)
-        setError(err.fields ? { message: err.fields.user_id ? `This person cannot be chosen: ${err.fields.user_id}.` : `Nothing was changed. One of the leads is no longer valid: ${err.fields.lead_ids}.` } : err)
-      })
+    const r = { assigned: 0, unchanged: 0 }
+    let sent = 0
+    try {
+      for (; sent < ids.length; sent += BATCH) {
+        const part = await api('PUT', '/leads/assignee', { lead_ids: ids.slice(sent, sent + BATCH), user_id })
+        r.assigned += part.assigned
+        r.unchanged += part.unchanged
+      }
+      const name = people.find((u) => u.id === user_id)?.name
+      const first = user_id ? `${r.assigned} assigned` : `${r.assigned} unassigned`
+      const rest = r.unchanged ? `, ${r.unchanged} already ${user_id ? `with ${name}` : 'with nobody'}` : user_id ? ` to ${name}` : ''
+      onDone(first + rest + '.')
+    } catch (err) {
+      setBusy(false)
+      const so = sent > 0 ? `The first ${sent} leads were changed, the rest were not. ` : 'Nothing was changed. '
+      setError(err.fields ? { message: err.fields.user_id ? `This person cannot be chosen: ${err.fields.user_id}.` : `${so}One of the leads is no longer valid: ${err.fields.lead_ids}.` } : sent > 0 ? { message: `${so}${err.message || 'Please try again.'}` } : err)
+    }
   }
   return (
     <Modal
