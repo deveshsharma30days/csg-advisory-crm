@@ -367,6 +367,30 @@ function newsCheck(body, isNew) {
   if (Object.keys(f).length) invalid(f)
 }
 
+const LEAD_FILTERS = ['q', 'stage', 'source', 'entity_type', 'state', 'sector', 'import_id', 'incorporated_from', 'incorporated_to', 'assigned_to', 'escalated', 'acted_by', 'created_from', 'created_to']
+function leadsMatching(db, user, q) {
+  if (q.stage && !STAGES.includes(q.stage)) fail(400, 'bad_request', 'stage has an invalid value')
+  const needle = (q.q || '').toLowerCase()
+  const who = q.assigned_to === 'me' ? user.id : q.assigned_to
+  const list = db.leads
+      .filter((l) =>
+        (!needle || [l.company, l.entity_id, ...l.contacts.flatMap((c) => [c.name, c.email, c.phone])].join(' ').toLowerCase().includes(needle)) &&
+        (!q.stage || l.stage === q.stage) &&
+        (!q.source || l.source === q.source) &&
+        (!q.entity_type || l.entity_type === q.entity_type) &&
+        (!q.state || l.state.toLowerCase() === q.state.toLowerCase()) &&
+        (!q.sector || l.sector.toLowerCase() === q.sector.toLowerCase()) &&
+        (!who || (who === 'none' ? !l.assigned_to : l.assigned_to === who)) &&
+        (!q.import_id || l.import_id === q.import_id) &&
+        (!q.escalated || (q.escalated === 'true') === db.escalations.some((e) => e.lead_id === l.id && !e.resolved_at)) &&
+        (!q.incorporated_from || (l.incorporated_on && l.incorporated_on >= q.incorporated_from)) &&
+        (!q.incorporated_to || (l.incorporated_on && l.incorporated_on <= q.incorporated_to)) &&
+        (!q.created_from || l.created_at >= new Date(q.created_from).toISOString()) &&
+        (!q.created_to || l.created_at < new Date(q.created_to).toISOString()))
+      .sort(byNewest)
+    return list
+}
+
 const routes = [
   ['POST', '/auth/logout', ({ db, token }) => void delete db.sessions[token]],
   ['GET', '/auth/me', ({ user }) => sessionUser(user)],
@@ -437,27 +461,30 @@ const routes = [
   }],
 
   ['GET', '/leads', ({ db, user, query: q }) => {
-    if (q.stage && !STAGES.includes(q.stage)) fail(400, 'bad_request', 'stage has an invalid value')
-    const needle = (q.q || '').toLowerCase()
-    const who = q.assigned_to === 'me' ? user.id : q.assigned_to
-    const list = db.leads
-      .filter((l) =>
-        (!needle || [l.company, l.entity_id, ...l.contacts.flatMap((c) => [c.name, c.email, c.phone])].join(' ').toLowerCase().includes(needle)) &&
-        (!q.stage || l.stage === q.stage) &&
-        (!q.source || l.source === q.source) &&
-        (!q.entity_type || l.entity_type === q.entity_type) &&
-        (!q.state || l.state.toLowerCase() === q.state.toLowerCase()) &&
-        (!q.sector || l.sector.toLowerCase() === q.sector.toLowerCase()) &&
-        (!who || (who === 'none' ? !l.assigned_to : l.assigned_to === who)) &&
-        (!q.import_id || l.import_id === q.import_id) &&
-        (!q.escalated || (q.escalated === 'true') === db.escalations.some((e) => e.lead_id === l.id && !e.resolved_at)) &&
-        (!q.incorporated_from || (l.incorporated_on && l.incorporated_on >= q.incorporated_from)) &&
-        (!q.incorporated_to || (l.incorporated_on && l.incorporated_on <= q.incorporated_to)) &&
-        (!q.created_from || l.created_at >= new Date(q.created_from).toISOString()) &&
-        (!q.created_to || l.created_at < new Date(q.created_to).toISOString()))
-      .sort(byNewest)
-    const p = page(list, q)
+    const p = page(leadsMatching(db, user, q), q)
     return { ...p, data: p.data.map((l) => leadView(db, l)) }
+  }],
+  // Gives every lead that matches the filters to one person. All or nothing.
+  ['PUT', '/leads/assignee/by-filter', (ctx) => {
+    admin(ctx)
+    const { db, user, body, query: q } = ctx
+    const known = Object.keys(q).filter((k) => q[k] !== '')
+    if (known.some((k) => !LEAD_FILTERS.includes(k))) fail(400, 'bad_request', 'There is a filter that is not known')
+    if (known.length === 0) fail(400, 'bad_request', 'At least one filter is needed')
+    onlyFields(body, ['user_id', 'expected_total'])
+    if (!('user_id' in body)) invalid({ user_id: 'is required' })
+    if (body.user_id && !db.users.some((u) => u.id === body.user_id && u.active)) invalid({ user_id: 'must be an active user' })
+    const list = leadsMatching(db, user, q)
+    if (body.expected_total != null && body.expected_total !== list.length) fail(409, 'total_changed', 'A different number of leads matches now')
+    let assigned = 0, unchanged = 0
+    for (const l of list) {
+      if ((l.assigned_to || null) === (body.user_id || null)) { unchanged++; continue }
+      log(db, l.id, user, 'lead_assigned', { from: nameOf(db, l.assigned_to), to: nameOf(db, body.user_id) })
+      l.assigned_to = body.user_id || null
+      l.updated_at = now()
+      assigned++
+    }
+    return { assigned, unchanged }
   }],
   ['POST', '/leads', ({ db, user, body }) => {
     onlyFields(body, ['source', ...LEAD_FIELDS])
