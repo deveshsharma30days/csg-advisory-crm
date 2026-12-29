@@ -20,7 +20,7 @@ server's filings general in the same way, keyed by a form id (`inc_20a`,
 | Form id | Due | Company types | Reminder starts |
 | --- | --- | --- | --- |
 | `inc_20a` | incorporation + 180 days | private_limited, opc (incorporated from 2 Nov 2018) | 30 days before |
-| `adt_1` | incorporation + 30 days | private_limited, opc | from incorporation |
+| `adt_1` | incorporation + 30 days (auditor's consent within the first 15) | private_limited, opc | from incorporation |
 
 One more question: should the list of forms (days, company types, reminder
 wording) live on the server, so CSG can add a form without a front-end change?

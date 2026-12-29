@@ -34,12 +34,16 @@ const WORDING = {
       'Delay: ₹50,000 penalty on company, ₹1,000/day per defaulting officer (max ₹1 lakh), late fees and strike-off risk.',
     ]
   },
-  // Wording given by Himanshu (CSG), 29 Dec 2026. Only the names and dates are filled in.
+  // Wording given by Himanshu (CSG), 29 Dec 2026. Only the names and dates are
+  // filled in. Kept simple, as he asked: one due date 30 days after
+  // incorporation, and the auditor's consent within the first 15 of those days.
   adt_1: ({ lead, filing }) => [
     `Reminder: ${lead.company} (incorporated ${fmtDate(filing.incorporated_on)}) is yet to appoint its first auditor and file Form ADT-1.`,
     [
-      `• Appoint auditor by: ${fmtDate(filing.due_on)} (Sec. 139(6), Companies Act, 2013)`,
-      '• File ADT-1: within 15 days of appointment',
+      `• Due date: ${fmtDate(filing.due_on)}, within 30 days of incorporation (Sec. 139(6), Companies Act, 2013)`,
+      addDays(filing.incorporated_on, 15) >= today()
+        ? `• Auditor’s consent needed by: ${fmtDate(addDays(filing.incorporated_on, 15))}, within 15 days of incorporation`
+        : `• Auditor’s consent: was needed by ${fmtDate(addDays(filing.incorporated_on, 15))}, please send it at the earliest`,
       '• We need: 2–3 working days for preparation',
       '• You provide: auditor’s details, consent and eligibility certificate, COI, PAN, office address, directors’ details and DSC',
     ].join('\n'),

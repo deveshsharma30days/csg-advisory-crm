@@ -33,8 +33,8 @@ export const FORMS = {
   },
   adt_1: {
     id: 'adt_1', name: 'ADT-1', title: 'Form ADT-1', what: 'appointment of the first auditor',
-    days: 30, remind: 30, types: ['private_limited', 'opc'], since: '', dueLabel: 'Appoint auditor by',
-    rule: 'The first auditor is appointed within 30 days of incorporation (section 139(6), Companies Act, 2013); ADT-1 is filed within 15 days of the appointment.',
+    days: 30, remind: 30, consentDays: 15, types: ['private_limited', 'opc'], since: '', dueLabel: 'Due on',
+    rule: 'Due within 30 days of incorporation (section 139(6), Companies Act, 2013). Of those 30 days, the auditor’s consent is needed within the first 15.',
     notFor: 'ADT-1 is tracked here for private limited and OPC companies only.', key: 'csgcrm.filings.adt1',
   },
 }
