@@ -29,6 +29,7 @@ export const FORMS = {
     days: 180, remind: 30, types: ['private_limited', 'opc'], since: '2018-11-02', dueLabel: 'Due on',
     rule: 'Due 180 days after a company is incorporated (section 10A, Companies Act, 2013).',
     notFor: 'INC-20A is tracked here for private limited and OPC companies only.', key: 'csgcrm.filings.inc20a',
+    mailHint: 'The “Please share by” date starts as 15 days before the due date, or 3 days from today when that has already passed. Change it in the message if you need another date.',
   },
   adt_1: {
     id: 'adt_1', name: 'ADT-1', title: 'Form ADT-1', what: 'appointment of the first auditor',

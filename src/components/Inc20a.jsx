@@ -98,7 +98,7 @@ export function RemindModal({ form, lead, filing, onClose, onDone }) {
         <div>
           <Field label="To"><input type="email" value={mail.to} onChange={set('to')} placeholder="client@example.com" /></Field>
           <Field label="Subject"><input value={mail.subject} maxLength={200} onChange={set('subject')} /></Field>
-          <Field label="Message" hint="A line that starts with - or • becomes a bullet point."><textarea rows={14} value={mail.message} onChange={set('message')} /></Field>
+          <Field label="Message" hint={`A line that starts with - or • becomes a bullet point.${form.mailHint ? ' ' + form.mailHint : ''}`}><textarea rows={14} value={mail.message} onChange={set('message')} /></Field>
         </div>
         <div className="remind-preview"><iframe title="Reminder preview" sandbox="" srcDoc={page} /></div>
       </div>
