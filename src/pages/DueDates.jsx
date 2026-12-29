@@ -3,14 +3,14 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { FiledModal, FilingTag, RemindModal } from '../components/Inc20a.jsx'
 import { Empty, ErrorBox, Tabs, useLoad } from '../components/ui.jsx'
 import { fmtDate, fmtDateTime } from '../lib/format.js'
-import { FORM_LIST, MAX_ROWS, daysText, formOf, isPlaceholder, listFilings } from '../lib/complianceApi.js'
+import { FORM_LIST, MAX_ROWS, daysText, doneWord, formOf, isPlaceholder, listFilings } from '../lib/complianceApi.js'
 
-const tabsOf = (form) => [['due_soon', `Due in ${form.remind} days`], ['overdue', 'Overdue'], ['later', 'Not due yet'], ['filed', 'Filed']]
+const tabsOf = (form) => [['due_soon', `Due in ${form.remind} days`], ['overdue', 'Overdue'], ['later', 'Not due yet'], ['filed', doneWord(form)]]
 const helpOf = (form) => ({
   due_soon: `Companies whose ${form.name} date falls in the next ${form.remind} days. Remind each client now.`,
-  overdue: 'Due in the last 180 days and not marked as filed. Older companies are not listed here.',
+  overdue: `Due in the last 180 days and not marked as ${doneWord(form).toLowerCase()}. Older companies are not listed here.`,
   later: form.days > form.remind ? `Due more than ${form.remind} days from now.` : `${form.name} is due ${form.days} days after incorporation, so every open one is already in the first tab.`,
-  filed: 'Marked as filed.',
+  filed: `Marked as ${doneWord(form).toLowerCase()}.`,
 })
 
 // One form across all leads: who is due, who is late, who is done.
@@ -39,14 +39,14 @@ export default function DueDates() {
       </header>
       <Tabs tabs={TABS} value={state} onChange={(s) => go(form.id, s)} />
       <p className="muted">{HELP[state]}</p>
-      {isPlaceholder && <p className="notice">The due dates come from the real leads. The filed date and the reminders are kept in this browser for now, and reminders go out through your own Outlook, until the server can store and send them.</p>}
+      {isPlaceholder && <p className="notice">The due dates come from the real leads. The {doneWord(form).toLowerCase()} date and the reminders are kept in this browser for now, and reminders go out through your own Outlook, until the server can store and send them.</p>}
       <ErrorBox error={error} />
       {!data && !error && <p className="muted">{progress || 'Loading…'}</p>}
       {data && (
         <section className="card flush">
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Company</th><th>Incorporated</th><th>{form.dueLabel}</th><th>Status</th><th>{state === 'filed' ? 'Filed on' : 'Client email'}</th><th>Last reminder</th><th aria-label="Actions" /></tr></thead>
+              <thead><tr><th>Company</th><th>Incorporated</th><th>{form.dueLabel}</th><th>Status</th><th>{state === 'filed' ? `${doneWord(form)} on` : 'Client email'}</th><th>Last reminder</th><th aria-label="Actions" /></tr></thead>
               <tbody>
                 {data.rows.map(({ lead, filing }) => {
                   const last = filing.reminders[filing.reminders.length - 1]
@@ -60,12 +60,12 @@ export default function DueDates() {
                       <td>{last ? fmtDateTime(last.at) : <span className="muted">Not yet</span>}</td>
                       <td className="row-actions">
                         {state !== 'filed' && <button className="btn btn-sm btn-primary" onClick={() => setAct({ kind: 'remind', row: { lead, filing } })}>Remind client</button>}
-                        <button className="btn btn-sm" onClick={() => setAct({ kind: 'filed', row: { lead, filing } })}>{state === 'filed' ? 'Change' : 'Mark filed'}</button>
+                        <button className="btn btn-sm" onClick={() => setAct({ kind: 'filed', row: { lead, filing } })}>{state === 'filed' ? 'Change' : `Mark ${doneWord(form).toLowerCase()}`}</button>
                       </td>
                     </tr>
                   )
                 })}
-                {data.rows.length === 0 && <tr><td colSpan="7"><Empty>{state === 'filed' ? 'Nothing is marked as filed yet.' : 'No company here right now.'}</Empty></td></tr>}
+                {data.rows.length === 0 && <tr><td colSpan="7"><Empty>{state === 'filed' ? `Nothing is marked as ${doneWord(form).toLowerCase()} yet.` : 'No company here right now.'}</Empty></td></tr>}
               </tbody>
             </table>
           </div>

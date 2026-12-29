@@ -37,7 +37,19 @@ export const FORMS = {
     rule: 'Due within 30 days of incorporation (section 139(6), Companies Act, 2013). Of those 30 days, the auditor’s consent is needed within the first 15.',
     notFor: 'ADT-1 is tracked here for private limited and OPC companies only.', key: 'csgcrm.filings.adt1',
   },
+  // Not a form: the auditor's consent that ADT-1 needs, as its own date with
+  // its own reminder (CSG, 29 Dec 2026). Counted from incorporation; "done"
+  // means we have received it, so it is "received", not "filed", and has no SRN.
+  adt_1_consent: {
+    id: 'adt_1_consent', name: 'Auditor’s consent', title: 'Auditor’s consent (for ADT-1)', what: 'the auditor’s written consent and eligibility certificate',
+    days: 15, remind: 15, types: ['private_limited', 'opc'], since: '', dueLabel: 'Needed by', done: 'Received', noSrn: true,
+    rule: 'Needed within 15 days of incorporation, so that the first auditor can be appointed and ADT-1 filed within 30 days.',
+    notFor: 'The auditor’s consent is tracked here for private limited and OPC companies only.', key: 'csgcrm.filings.adt1consent',
+    mailHint: 'This wording was drafted in the CRM, not given by CSG. Change it as you need.',
+  },
 }
+// "Filed" for a form, "Received" for a document we wait for.
+export const doneWord = (form) => form.done || 'Filed'
 export const FORM_LIST = Object.values(FORMS)
 export const formOf = (id) => FORMS[id] || FORMS.inc_20a
 
@@ -57,13 +69,13 @@ export function filingOf(form, lead, stored = getFiling(form, lead.id)) {
   if (form.since && inc < form.since) return { form: form.id, state: 'not_needed', why: `Incorporated before ${form.since}, so ${form.name} does not apply.`, reminders: [] }
   const due_on = addDays(inc, form.days)
   const days_left = daysBetween(today(), due_on)
-  const base = { form: form.id, due_on, days_left, incorporated_on: inc, filed_on: stored?.filed_on || null, srn: stored?.srn || '', reminders: stored?.reminders || [] }
+  const base = { form: form.id, done: doneWord(form), due_on, days_left, incorporated_on: inc, filed_on: stored?.filed_on || null, srn: stored?.srn || '', reminders: stored?.reminders || [] }
   if (base.filed_on) return { ...base, state: 'filed', late_by: Math.max(0, daysBetween(due_on, base.filed_on)) }
   return { ...base, state: days_left < 0 ? 'overdue' : days_left <= form.remind ? 'due_soon' : 'later' }
 }
 export const STATE_TEXT = { filed: 'Filed', overdue: 'Overdue', due_soon: 'Due soon', later: 'Not due yet', not_needed: 'Not needed', no_date: 'No date' }
 export function daysText(f) {
-  if (f.state === 'filed') return f.late_by ? `Filed ${f.late_by} day${f.late_by === 1 ? '' : 's'} late` : 'Filed in time'
+  if (f.state === 'filed') return f.late_by ? `${f.done || 'Filed'} ${f.late_by} day${f.late_by === 1 ? '' : 's'} late` : `${f.done || 'Filed'} in time`
   if (f.days_left === 0) return 'Due today'
   const n = Math.abs(f.days_left)
   return f.days_left < 0 ? `${n} day${n === 1 ? '' : 's'} late` : `${n} day${n === 1 ? '' : 's'} left`
@@ -80,7 +92,7 @@ export function getFiling(form, leadId) { return all(form)[leadId] || null }
 // Writes down that the form was filed. filed_on is YYYY-MM-DD; srn is optional.
 export const setFiled = (form, lead, { filed_on, srn = '' }) => later(() => {
   const f = {}
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(filed_on || '')) f.filed_on = 'Choose the date it was filed'
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(filed_on || '')) f.filed_on = 'Choose the date'
   else if (filed_on > today()) f.filed_on = 'This date is in the future'
   else if (lead.incorporated_on && filed_on < String(lead.incorporated_on).slice(0, 10)) f.filed_on = 'This is before the company was incorporated'
   if (Object.keys(f).length) throw Object.assign(new Error('Some fields are invalid'), { fields: f })

@@ -51,6 +51,22 @@ const WORDING = {
   ],
 }
 
+// The auditor's consent, on its own. Drafted here from CSG's ADT-1 message
+// (which lists "auditor's details, consent and eligibility certificate").
+WORDING.adt_1_consent = ({ lead, filing, late }) => [
+  late
+    ? `Reminder: the auditor’s consent for ${lead.company} (incorporated ${fmtDate(filing.incorporated_on)}) was needed by ${fmtDate(filing.due_on)} and has not reached us yet.`
+    : `Reminder: we need the auditor’s consent for ${lead.company} (incorporated ${fmtDate(filing.incorporated_on)}) by ${fmtDate(filing.due_on)}.`,
+  `It is needed to appoint the first auditor and file Form ADT-1 by ${fmtDate(addDays(filing.incorporated_on, 30))}, within 30 days of incorporation.`,
+  [
+    late ? 'Please send at the earliest:' : 'Please send:',
+    '• Auditor’s written consent to act as auditor',
+    '• Auditor’s eligibility certificate',
+    '• Auditor’s details: firm name, registration number, PAN, address and email',
+  ].join('\n'),
+  'Delay may attract penalties and late fees, and show as a compliance gap to banks and investors.',
+]
+
 export function startReminder(form, lead, filing, ctx, sender) {
   const who = lead.contacts?.[0]
   const late = filing.days_left < 0
