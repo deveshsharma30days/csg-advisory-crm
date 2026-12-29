@@ -6,21 +6,34 @@ import { esc } from '../quote/model.js'
 import { mailPage } from '../quote/render.js'
 import { b64utf8, wrap76 } from '../news/render.js'
 import { fmtDate } from './format.js'
-import { daysText } from './complianceApi.js'
+import { addDays, daysText, today } from './complianceApi.js'
 
 export const mailCtx = (s = {}) => ({ company: s.company_name || 'CSG Advisory', website: s.website || '', email: s.email || '', phone: s.phone || '' })
 
 // The wording the agent starts from, per form. They can change it before it
 // goes out. A line that starts with - or • becomes a bullet point.
 const WORDING = {
-  inc_20a: ({ lead, filing, who, late }) => [
-    late
-      ? `Form INC-20A (declaration for commencement of business) for ${lead.company} was due on ${fmtDate(filing.due_on)} and, as per our records, is not filed yet. It should be filed as early as possible, because the additional fee grows with the delay.`
-      : `This is a reminder that ${lead.company} has to file Form INC-20A (declaration for commencement of business) with the Registrar of Companies by ${fmtDate(filing.due_on)}.`,
-    'The form is due within 180 days of incorporation. A company may start its business or borrow money only after it is filed.',
-    'To file it we need from you:\n- The company bank statement showing that every subscriber has paid for their shares\n- Confirmation of the registered office address',
-    'Please reply to this email or call us, and we will take it from there.',
-  ],
+  // Wording given by Himanshu (CSG), 29 Dec 2026. Only the names and dates are
+  // filled in. "Please share by" is not a rule he gave: it starts as 15 days
+  // before the due date (never earlier than 3 days from today) and the agent
+  // can change it; once the form is overdue it reads "at the earliest".
+  inc_20a: ({ lead, filing, late }) => {
+    const shareBy = [addDays(filing.due_on, -15), addDays(today(), 3)].sort().pop()
+    return [
+      late
+        ? `Reminder: INC-20A for ${lead.company} was due on ${fmtDate(filing.due_on)} and is not filed yet. You cannot start business or borrow before filing it.`
+        : `Reminder: File INC-20A for ${lead.company} by ${fmtDate(filing.due_on)}. You cannot start business or borrow before filing it.`,
+      [
+        late || shareBy >= filing.due_on ? 'Please share at the earliest:' : `Please share by ${fmtDate(shareBy)}:`,
+        '• Bank statement showing all subscribers’ share money',
+        '• Inside photo: director at workstation with laptop, company board behind',
+        '• Outside photo: registered office with company board',
+        '• Director’s valid DSC',
+      ].join('\n'),
+      'Board must show: company name, CIN, registered address, phone and email.',
+      'Delay: ₹50,000 penalty on company, ₹1,000/day per defaulting officer (max ₹1 lakh), late fees and strike-off risk.',
+    ]
+  },
   // Wording given by Himanshu (CSG), 29 Dec 2026. Only the names and dates are filled in.
   adt_1: ({ lead, filing }) => [
     `Reminder: ${lead.company} (incorporated ${fmtDate(filing.incorporated_on)}) is yet to appoint its first auditor and file Form ADT-1.`,
