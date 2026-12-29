@@ -183,7 +183,13 @@ export function renderQuotation(form, ctx, mode = 'doc') {
   sec(tb(headRow + pr.map((x, i) => line(x[0], x[1], { rule: i === pr.length - 1 && !L ? '' : rule })).join('') + totalRow, IN, L ? '' : `border:1px solid ${LINE};${V ? 'border-radius:12px;overflow:hidden;' : ''}`)
     + (t.in_words ? `<div style="${f(12.5, MUTE, 'font-style:italic;')}margin:8px 0 0">${esc(t.in_words)}</div>` : ''), 12, S.tblMode !== 'items' || its.length <= 8 ? 'qk' : '')
 
-  if (okUrl(S.pay)) rows.push(`<tr>${td(`padding:24px ${PAD}px 0;text-align:center`, btn(S.pay.trim(), Wk('payL', esc(S.payL || 'Pay Now')) + ' &rarr;', col, '#ffffff'), ' align="center"')}</tr>`)
+  // Pay online: the amount on the left, the button on the right. Shown only
+  // when the quotation has a payment link; the link itself comes from the
+  // payment gateway, which the CRM does not create.
+  if (okUrl(S.pay)) rows.push(`<tr class="qk">${td(`padding:22px ${PAD}px 0`, `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;background-color:#ffffff;border:1px solid ${B1};border-radius:${R}px"><tr>`
+    + td(`padding:14px 16px;${f(13, MUTE, '', SANS)}`, `<div style="${f(10.5, MUTE, 'letter-spacing:.12em;text-transform:uppercase;font-weight:700;', SANS)}margin:0 0 2px">Pay online</div><div style="${f(19, dark, 'font-weight:800;line-height:24px;', SANS)}">${m(t.total)}</div>`, ' align="left" valign="middle"')
+    + td('padding:12px 16px;text-align:right', btn(S.pay.trim(), Wk('payL', esc(S.payL || 'Pay Now')) + ' &rarr;', col, '#ffffff'), ' align="right" valign="middle"')
+    + '</tr></table>', ' align="left"')}</tr>`)
   const bank = lines(ctx.bank.details)
   if (bank.length) {
     sec(panel((ctx.bank.note ? p(`<b style="color:${dark}">${fm(ctx.bank.note)}</b>`) : '') + `<div style="${f(10.5, MUTE, 'letter-spacing:.12em;text-transform:uppercase;font-weight:700;', SANS)}margin:0 0 4px">Bank details</div>${bank.map(fm).join('<br>')}`, 'plain'), 22, 'qk')
@@ -204,8 +210,19 @@ export function renderQuotation(form, ctx, mode = 'doc') {
       : p(Wk('trust', fm(S.trust)), 0)
     const tagH = !tg.length ? '' : `<div style="${f(14.5, dark, 'font-weight:700;', SANS)}margin:8px 0 6px">${Wk('aboutTagsT', esc(S.aboutTagsT || 'We handle'))}</div><div style="${f(13.5, TXT, '', SANS)}">${tg.map((x) => em || L
       ? `<span style="color:${col}">▪</span>&nbsp;${Wk('aboutTags', esc(x).replace(/ /g, '&nbsp;'))}`
-      : `<span style="display:inline-block;background-color:#ffffff;border:1px solid ${B1};color:${dark};border-radius:999px;padding:3px 11px;margin:0 6px 7px 0;font-size:13px;line-height:19px;white-space:nowrap">${Wk('aboutTags', esc(x))}</span>`).join(em || L ? ' &nbsp; ' : '')}</div>`
-    sec(panel(ph(fm(S.aboutT || 'Why ' + name + '?')) + ab.map((x) => p(fm(x).replace(/◆/g, `<span style="color:${col}">◆</span>`))).join('') + tagH + pts + statH), 26)
+      : `<span style="display:inline-block;background-color:#ffffff;border:1px solid ${B1};color:${dark};border-radius:999px;padding:2px 9px;margin:0 5px 5px 0;font-size:12px;line-height:18px;white-space:nowrap">${Wk('aboutTags', esc(x))}</span>`).join(em || L ? ' &nbsp; ' : '')}</div>`
+    // A paragraph that starts with a marker (◆ • ▪ -) is a point: the marker
+    // sits in its own narrow column, so wrapped lines line up under the text.
+    const POINT = /^\s*[◆•▪-]\s+/
+    const body = []
+    ab.forEach((x) => {
+      if (!POINT.test(x)) return body.push(p(fm(x), 8))
+      const row = `<tr>${td(`width:18px;padding:0 0 5px;${f(11, col, 'line-height:21px;', SANS)}`, '◆', ' width="18" valign="top"')}${td(`padding:0 0 5px;${f(BS, TXT)}`, fm(x.replace(POINT, '')), ' valign="top"')}</tr>`
+      const last = body[body.length - 1]
+      if (last && last.rows) last.rows.push(row); else body.push({ rows: [row] })
+    })
+    const abH = body.map((b) => (b.rows ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:0 0 6px">${b.rows.join('')}</table>` : b)).join('')
+    sec(panel(ph(fm(S.aboutT || 'Why ' + name + '?')) + abH + tagH + pts + statH), 26)
   }
   if (S.resT || S.resP) {
     const url = okUrl(S.resU) ? S.resU.trim() : webHref
