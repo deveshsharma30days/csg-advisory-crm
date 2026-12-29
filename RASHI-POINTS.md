@@ -24,6 +24,12 @@ It is not yet clear which part she finds broken. What exists and what changed:
   text. Now an admin can change it there too. Done locally, not live.
 - An agent cannot assign leads. That is the server's rule, not a fault.
 
+Found on 29 Dec: the live site runs an older build. It does not have the fix
+of 28 Dec for the lead page, where on a medium-width window the right panel
+(which holds "Assigned to") was squeezed and cut off. That fix is on GitHub
+and waits for a deploy. This is the most likely reason it still looks unfixed
+to her. The live server itself has both assigning routes.
+
 One question for her: when she assigns a lead, what happens? Is the option
 missing, does it show an error, or does the name not stay?
 
