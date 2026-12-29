@@ -28,13 +28,13 @@ export const FORMS = {
     id: 'inc_20a', name: 'INC-20A', title: 'Form INC-20A', what: 'declaration for commencement of business',
     days: 180, remind: 30, types: ['private_limited', 'opc'], since: '2018-11-02', dueLabel: 'Due on',
     rule: 'Due 180 days after a company is incorporated (section 10A, Companies Act, 2013).',
-    notFor: 'Only companies with share capital file INC-20A.', key: 'csgcrm.filings.inc20a',
+    notFor: 'INC-20A is tracked here for private limited and OPC companies only.', key: 'csgcrm.filings.inc20a',
   },
   adt_1: {
     id: 'adt_1', name: 'ADT-1', title: 'Form ADT-1', what: 'appointment of the first auditor',
-    days: 30, remind: 30, types: ['private_limited'], since: '', dueLabel: 'Appoint auditor by',
+    days: 30, remind: 30, types: ['private_limited', 'opc'], since: '', dueLabel: 'Appoint auditor by',
     rule: 'The first auditor is appointed within 30 days of incorporation (section 139(6), Companies Act, 2013); ADT-1 is filed within 15 days of the appointment.',
-    notFor: 'ADT-1 is tracked here for private limited companies only.', key: 'csgcrm.filings.adt1',
+    notFor: 'ADT-1 is tracked here for private limited and OPC companies only.', key: 'csgcrm.filings.adt1',
   },
 }
 export const FORM_LIST = Object.values(FORMS)

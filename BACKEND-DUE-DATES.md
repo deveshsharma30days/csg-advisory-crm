@@ -6,7 +6,8 @@ a due date, and the INC-20A due date and filing date.
 ## Update, 29 Dec 2026: a second form, ADT-1
 
 Asked by Himanshu (CSG): Form ADT-1, appointment of the first auditor, for
-private limited companies. The first auditor is appointed within 30 days of
+private limited and OPC companies (he confirmed both forms are for these two
+types only). The first auditor is appointed within 30 days of
 incorporation (section 139(6)); ADT-1 is filed within 15 days of the
 appointment. The CRM tracks the 30-day date. His reminder wording is used.
 
@@ -19,7 +20,7 @@ server's filings general in the same way, keyed by a form id (`inc_20a`,
 | Form id | Due | Company types | Reminder starts |
 | --- | --- | --- | --- |
 | `inc_20a` | incorporation + 180 days | private_limited, opc (incorporated from 2 Nov 2018) | 30 days before |
-| `adt_1` | incorporation + 30 days | private_limited | from incorporation |
+| `adt_1` | incorporation + 30 days | private_limited, opc | from incorporation |
 
 One more question: should the list of forms (days, company types, reminder
 wording) live on the server, so CSG can add a form without a front-end change?
