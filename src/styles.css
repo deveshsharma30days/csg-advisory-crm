@@ -788,3 +788,10 @@ ol.steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
   .with-panel.open:has(.panel.sheet) .board, .with-panel.open:has(.panel.sheet) .table-wrap { padding-right: 350px; }
   .panel.sheet { position: fixed; top: 0; right: 0; bottom: 0; width: min(350px, 92vw); height: auto; z-index: 24; border-top: 0; border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(16, 24, 40, 0.14); overflow-y: auto; }
 }
+
+/* sign-in page: forgot password and sign in with a code */
+.auth-links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.auth-link { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: var(--blue); cursor: pointer; }
+.auth-link:hover { text-decoration: underline; }
+.auth-link:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+.auth-card .notice { margin-bottom: 14px; }

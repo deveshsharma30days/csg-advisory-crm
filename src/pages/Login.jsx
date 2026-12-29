@@ -3,6 +3,9 @@ import { Navigate } from 'react-router-dom'
 import { canSwitchMode, enterDemo, isMock, leaveDemo, takeDemoRole } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { ErrorBox, FieldError } from '../components/ui.jsx'
+import { requestLoginCode, requestPasswordReset, verifyLoginCode } from '../lib/loginHelpApi.js'
+
+const NOT_READY = 'This is not switched on yet. For now, ask an admin of your CRM to reset your password (Admin, Users, Reset password). You will get a temporary password and set your own after signing in.'
 
 export default function Login() {
   const { user, login } = useAuth()
@@ -11,6 +14,11 @@ export default function Login() {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [demo, setDemo] = useState([])
+  // 'password' (the normal form), 'forgot' or 'code'
+  const [mode, setMode] = useState('password')
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(null)
+  const [note, setNote] = useState('')
 
   // Demo accounts exist only in the in-browser demo, never on the real server.
   useEffect(() => {
@@ -41,6 +49,90 @@ export default function Login() {
     }
   }
 
+  const go = (m) => { setMode(m); setError(null); setNote(''); setSent(null); setCode('') }
+  const helpError = (err) => (err.code === 'not_ready' ? setNote(NOT_READY) : setError(err))
+
+  // Forgot password: ask for the reset email.
+  const forgot = async (e) => {
+    e.preventDefault()
+    setError(null); setNote(''); setBusy(true)
+    try { setSent(await requestPasswordReset(email)) } catch (err) { helpError(err) } finally { setBusy(false) }
+  }
+  // Sign in with a code: first ask for it, then check it.
+  const askCode = async (e) => {
+    e?.preventDefault()
+    setError(null); setNote(''); setCode(''); setBusy(true)
+    try { setSent(await requestLoginCode(email)) } catch (err) { helpError(err) } finally { setBusy(false) }
+  }
+  const useCode = async (e) => {
+    e.preventDefault()
+    setError(null); setBusy(true)
+    try {
+      const who = await verifyLoginCode(email, code)
+      await login(who.email, who.password)
+    } catch (err) { helpError(err) } finally { setBusy(false) }
+  }
+
+  const emailField = (
+    <label className="field">
+      <span>Email</span>
+      <input type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+      <FieldError fields={error?.fields} name="email" />
+    </label>
+  )
+  const back = <button type="button" className="auth-link" onClick={() => go('password')}>Back to sign in</button>
+
+  if (mode === 'forgot') return (
+    <div className="auth-page">
+      <form className="auth-card" onSubmit={forgot}>
+        <div className="auth-logo"><span className="rail-logo">C</span> CSG Advisory <span className="muted">CRM</span></div>
+        <h1>Forgot password</h1>
+        <p className="muted">Enter your work email. We will send a link to set a new password.</p>
+        {error && !error.fields && <ErrorBox error={error} />}
+        {note && <p className="notice">{note}</p>}
+        {sent ? (
+          <p className="notice ok">If {email.trim()} has an account, a link to set a new password is on its way. {sent.demo && 'This is the demo, so no email is really sent.'}</p>
+        ) : (
+          <>
+            {emailField}
+            <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Sending…' : 'Send the link'}</button>
+          </>
+        )}
+        <div className="auth-links">{back}<button type="button" className="auth-link" onClick={() => go('code')}>Sign in with a code instead</button></div>
+      </form>
+    </div>
+  )
+
+  if (mode === 'code') return (
+    <div className="auth-page">
+      <form className="auth-card" onSubmit={sent ? useCode : askCode}>
+        <div className="auth-logo"><span className="rail-logo">C</span> CSG Advisory <span className="muted">CRM</span></div>
+        <h1>Sign in with a code</h1>
+        <p className="muted">{sent ? `Enter the 6-digit code sent to ${email.trim()}.` : 'Enter your work email. We will send a 6-digit code to it.'}</p>
+        {error && !error.fields && <ErrorBox error={error} />}
+        {note && <p className="notice">{note}</p>}
+        {sent ? (
+          <>
+            {sent.demo && <p className="notice">Demo: no email is sent. Your code is <strong>{sent.code}</strong>.</p>}
+            <label className="field">
+              <span>Code</span>
+              <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+              <FieldError fields={error?.fields} name="code" />
+            </label>
+            <button className="btn btn-primary btn-block" disabled={busy || code.length !== 6}>{busy ? 'Checking…' : 'Sign in'}</button>
+            <div className="auth-links"><button type="button" className="auth-link" disabled={busy} onClick={() => askCode()}>Send a new code</button></div>
+          </>
+        ) : (
+          <>
+            {emailField}
+            <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Sending…' : 'Send the code'}</button>
+          </>
+        )}
+        <div className="auth-links">{back}</div>
+      </form>
+    </div>
+  )
+
   return (
     <div className="auth-page">
       <form className="auth-card" onSubmit={submit}>
@@ -59,6 +151,10 @@ export default function Login() {
           <FieldError fields={error?.fields} name="password" />
         </label>
         <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <div className="auth-links">
+          <button type="button" className="auth-link" onClick={() => go('forgot')}>Forgot password?</button>
+          <button type="button" className="auth-link" onClick={() => go('code')}>Sign in with a code</button>
+        </div>
         {demo.length > 0 && (
           <div className="demo-box">
             <strong>Demo mode</strong>
