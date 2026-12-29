@@ -122,7 +122,7 @@ export default function Layout() {
         <Item to="/tasks" count={counts.myTasks} alert={counts.overdue > 0}><span className="shape ring" />My open tasks</Item>
         <Item to="/escalations" count={escalated} alert><span className="shape bang" />Escalations</Item>
         <Item to="/leads?view=table&assigned_to=none" ><span className="shape tri" />Not assigned</Item>
-        <Item to="/due-dates"><span className="shape ring" />INC-20A due dates</Item>
+        <Item to="/due-dates"><span className="shape ring" />Filing due dates</Item>
 
         <div className="side-label">Leads by status</div>
         <Item to="/leads">All leads</Item>

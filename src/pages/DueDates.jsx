@@ -3,24 +3,27 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { FiledModal, FilingTag, RemindModal } from '../components/Inc20a.jsx'
 import { Empty, ErrorBox, Tabs, useLoad } from '../components/ui.jsx'
 import { fmtDate, fmtDateTime } from '../lib/format.js'
-import { MAX_ROWS, REMIND_DAYS, daysText, isPlaceholder, listInc20a } from '../lib/complianceApi.js'
+import { FORM_LIST, MAX_ROWS, daysText, formOf, isPlaceholder, listFilings } from '../lib/complianceApi.js'
 
-const TABS = [['due_soon', `Due in ${REMIND_DAYS} days`], ['overdue', 'Overdue'], ['later', 'Not due yet'], ['filed', 'Filed']]
-const HELP = {
-  due_soon: `Companies whose INC-20A falls due in the next ${REMIND_DAYS} days. Remind each client now.`,
+const tabsOf = (form) => [['due_soon', `Due in ${form.remind} days`], ['overdue', 'Overdue'], ['later', 'Not due yet'], ['filed', 'Filed']]
+const helpOf = (form) => ({
+  due_soon: `Companies whose ${form.name} date falls in the next ${form.remind} days. Remind each client now.`,
   overdue: 'Due in the last 180 days and not marked as filed. Older companies are not listed here.',
-  later: `Due more than ${REMIND_DAYS} days from now.`,
+  later: form.days > form.remind ? `Due more than ${form.remind} days from now.` : `${form.name} is due ${form.days} days after incorporation, so every open one is already in the first tab.`,
   filed: 'Marked as filed.',
-}
+})
 
-// Form INC-20A across all leads: who is due, who is late, who is done.
+// One form across all leads: who is due, who is late, who is done.
 export default function DueDates() {
   const [params, setParams] = useSearchParams()
+  const form = formOf(params.get('form'))
+  const TABS = tabsOf(form), HELP = helpOf(form)
   const state = TABS.some(([k]) => k === params.get('show')) ? params.get('show') : 'due_soon'
+  const go = (f, s) => setParams({ ...(f === 'inc_20a' ? {} : { form: f }), ...(s === 'due_soon' ? {} : { show: s }) })
   const [tick, setTick] = useState(0)
   const [progress, setProgress] = useState('')
   const [act, setAct] = useState(null) // { kind: 'remind' | 'filed', row }
-  const { data, error } = useLoad(() => { setProgress(''); return listInc20a(state, (done, total) => setProgress(`Reading the leads… ${done} of ${total}`)) }, [state, tick])
+  const { data, error } = useLoad(() => { setProgress(''); return listFilings(form, state, (done, total) => setProgress(`Reading the leads… ${done} of ${total}`)) }, [form.id, state, tick])
   const done = () => { setAct(null); setTick((t) => t + 1) }
 
   return (
@@ -28,10 +31,13 @@ export default function DueDates() {
       <header className="page-head">
         <div>
           <h1>Due dates</h1>
-          <p className="crumbs">Form INC-20A: due 180 days after a company is incorporated. Worked out from each lead's incorporation date.</p>
+          <p className="crumbs">{form.title}, {form.what}. {form.rule} Worked out from each lead's incorporation date.</p>
+        </div>
+        <div className="seg" role="group" aria-label="Form">
+          {FORM_LIST.map((f) => <button key={f.id} className={f.id === form.id ? 'on' : ''} onClick={() => go(f.id, 'due_soon')}>{f.name}</button>)}
         </div>
       </header>
-      <Tabs tabs={TABS} value={state} onChange={(s) => setParams(s === 'due_soon' ? {} : { show: s })} />
+      <Tabs tabs={TABS} value={state} onChange={(s) => go(form.id, s)} />
       <p className="muted">{HELP[state]}</p>
       {isPlaceholder && <p className="notice">The due dates come from the real leads. The filed date and the reminders are kept in this browser for now, and reminders go out through your own Outlook, until the server can store and send them.</p>}
       <ErrorBox error={error} />
@@ -40,7 +46,7 @@ export default function DueDates() {
         <section className="card flush">
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Company</th><th>Incorporated</th><th>Due on</th><th>Status</th><th>{state === 'filed' ? 'Filed on' : 'Client email'}</th><th>Last reminder</th><th aria-label="Actions" /></tr></thead>
+              <thead><tr><th>Company</th><th>Incorporated</th><th>{form.dueLabel}</th><th>Status</th><th>{state === 'filed' ? 'Filed on' : 'Client email'}</th><th>Last reminder</th><th aria-label="Actions" /></tr></thead>
               <tbody>
                 {data.rows.map(({ lead, filing }) => {
                   const last = filing.reminders[filing.reminders.length - 1]
@@ -66,8 +72,8 @@ export default function DueDates() {
           {data.cut && <p className="muted pad">Only the first {MAX_ROWS} leads were read. There are more.</p>}
         </section>
       )}
-      {act?.kind === 'remind' && <RemindModal lead={act.row.lead} filing={act.row.filing} onClose={() => setAct(null)} onDone={done} />}
-      {act?.kind === 'filed' && <FiledModal lead={act.row.lead} filing={act.row.filing} onClose={() => setAct(null)} onDone={done} />}
+      {act?.kind === 'remind' && <RemindModal form={form} lead={act.row.lead} filing={act.row.filing} onClose={() => setAct(null)} onDone={done} />}
+      {act?.kind === 'filed' && <FiledModal form={form} lead={act.row.lead} filing={act.row.filing} onClose={() => setAct(null)} onDone={done} />}
     </>
   )
 }

@@ -149,7 +149,7 @@ export function buildSeed() {
       id: uid(), reference: db.nextRef++, company, entity_type,
       entity_id: `${entity_type === 'llp' ? 'AAA-' : 'U00000XX2026PTC'}${String(1000 + i)}`,
       // spread out, so the Due dates page has companies due soon, late and far off
-      incorporated_on: iso(now - [172, 158, 20, 191, 165, 60, 240, 152][i % 8] * day - i * day / 4).slice(0, 10), email: '', state, district: '', city,
+      incorporated_on: iso(now - [172, 158, 20, 191, 165, 60, 240, 12][i % 8] * day - i * day / 4).slice(0, 10), email: '', state, district: '', city,
       registered_address: '', roc: '', nic_code: '', industry: '', sector,
       paid_up_capital: (1 + (i % 5)) * 10000000, authorized_capital: null, profile_url: '',
       contacts: people.map((name, k) => ({ id: uid(), name, email: `${slug(name)}@example.com`, phone: `+91 00000 0${String(1000 + i * 2 + k)}` })),

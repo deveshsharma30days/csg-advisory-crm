@@ -6,25 +6,43 @@ import { esc } from '../quote/model.js'
 import { mailPage } from '../quote/render.js'
 import { b64utf8, wrap76 } from '../news/render.js'
 import { fmtDate } from './format.js'
-import { INC20A_DAYS, daysText } from './complianceApi.js'
+import { daysText } from './complianceApi.js'
 
 export const mailCtx = (s = {}) => ({ company: s.company_name || 'CSG Advisory', website: s.website || '', email: s.email || '', phone: s.phone || '' })
 
-// The wording the agent starts from. They can change it before it goes out.
-export function startReminder(lead, filing, ctx, sender) {
+// The wording the agent starts from, per form. They can change it before it
+// goes out. A line that starts with - or • becomes a bullet point.
+const WORDING = {
+  inc_20a: ({ lead, filing, who, late }) => [
+    late
+      ? `Form INC-20A (declaration for commencement of business) for ${lead.company} was due on ${fmtDate(filing.due_on)} and, as per our records, is not filed yet. It should be filed as early as possible, because the additional fee grows with the delay.`
+      : `This is a reminder that ${lead.company} has to file Form INC-20A (declaration for commencement of business) with the Registrar of Companies by ${fmtDate(filing.due_on)}.`,
+    'The form is due within 180 days of incorporation. A company may start its business or borrow money only after it is filed.',
+    'To file it we need from you:\n- The company bank statement showing that every subscriber has paid for their shares\n- Confirmation of the registered office address',
+    'Please reply to this email or call us, and we will take it from there.',
+  ],
+  // Wording given by Himanshu (CSG), 29 Dec 2026. Only the names and dates are filled in.
+  adt_1: ({ lead, filing }) => [
+    `Reminder: ${lead.company} (incorporated ${fmtDate(filing.incorporated_on)}) is yet to appoint its first auditor and file Form ADT-1.`,
+    [
+      `• Appoint auditor by: ${fmtDate(filing.due_on)} (Sec. 139(6), Companies Act, 2013)`,
+      '• File ADT-1: within 15 days of appointment',
+      '• We need: 2–3 working days for preparation',
+      '• You provide: auditor’s details, consent and eligibility certificate, COI, PAN, office address, directors’ details and DSC',
+    ].join('\n'),
+    'Delay may attract penalties and late fees, and show as a compliance gap to banks and investors.',
+  ],
+}
+
+export function startReminder(form, lead, filing, ctx, sender) {
   const who = lead.contacts?.[0]
   const late = filing.days_left < 0
   return {
     to: who?.email || lead.email || '',
-    subject: `${late ? 'Overdue' : 'Reminder'}: Form INC-20A for ${lead.company} ${late ? 'was' : 'is'} due on ${fmtDate(filing.due_on)}`,
+    subject: `${late ? 'Overdue' : 'Reminder'}: ${form.title} for ${lead.company}, ${form.dueLabel.toLowerCase()} ${fmtDate(filing.due_on)}`,
     message: [
       `Dear ${who?.name || 'Sir/Madam'},`,
-      late
-        ? `Form INC-20A (declaration for commencement of business) for ${lead.company} was due on ${fmtDate(filing.due_on)} and, as per our records, is not filed yet. It should be filed as early as possible, because the additional fee grows with the delay.`
-        : `This is a reminder that ${lead.company} has to file Form INC-20A (declaration for commencement of business) with the Registrar of Companies by ${fmtDate(filing.due_on)}.`,
-      `The form is due within ${INC20A_DAYS} days of incorporation. A company may start its business or borrow money only after it is filed.`,
-      'To file it we need from you:\n- The company bank statement showing that every subscriber has paid for their shares\n- Confirmation of the registered office address',
-      'Please reply to this email or call us, and we will take it from there.',
+      ...(WORDING[form.id] || WORDING.inc_20a)({ lead, filing, who, late }),
       `Regards,\n${sender || ctx.company}\n${ctx.company}`,
     ].join('\n\n'),
   }
@@ -39,7 +57,7 @@ const para = (block) => {
 }
 
 // mode: 'doc' (preview, logo embedded), 'paste' (no logo), 'eml' (logo by cid)
-export function renderReminder(mail, lead, filing, ctx, mode = 'doc') {
+export function renderReminder(form, mail, lead, filing, ctx, mode = 'doc') {
   const logo = mode === 'eml' ? 'cid:csglogo@quote' : mode === 'doc' ? LOGO : ''
   const tone = filing.days_left < 0 ? '#b42318' : '#1e3a8a'
   const fact = (k, v) => `<tr><td style="padding:4px 14px 4px 0;color:#667085;white-space:nowrap;">${esc(k)}</td><td style="padding:4px 0;color:#101828;font-weight:600;">${esc(v)}</td></tr>`
@@ -48,8 +66,8 @@ export function renderReminder(mail, lead, filing, ctx, mode = 'doc') {
 <tr><td style="padding:20px 28px;border-bottom:3px solid ${tone};">${logo ? `<img src="${logo}" alt="${esc(ctx.company)}" height="36" style="height:36px;display:block;">` : `<strong style="font-size:16px;color:#101828;">${esc(ctx.company)}</strong>`}</td></tr>
 <tr><td style="padding:24px 28px 6px;">
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#f9fafb;border:1px solid #e4e7ec;border-left:4px solid ${tone};width:100%;"><tr><td style="padding:12px 16px;">
-<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:${tone};font-weight:700;margin-bottom:6px;">Form INC-20A · ${esc(daysText(filing))}</div>
-<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:13px;">${fact('Company', lead.company)}${lead.entity_id ? fact('CIN', lead.entity_id) : ''}${fact('Incorporated on', fmtDate(filing.incorporated_on))}${fact('Due on', fmtDate(filing.due_on))}</table>
+<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:${tone};font-weight:700;margin-bottom:6px;">${esc(form.title)} · ${esc(daysText(filing))}</div>
+<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:13px;">${fact('Company', lead.company)}${lead.entity_id ? fact('CIN', lead.entity_id) : ''}${fact('Incorporated on', fmtDate(filing.incorporated_on))}${fact(form.dueLabel, fmtDate(filing.due_on))}</table>
 </td></tr></table>
 ${mail.message.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean).map(para).join('')}
 </td></tr>
@@ -59,8 +77,8 @@ ${mail.message.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean).map(para).jo
 
 export const reminderText = (mail) => mail.message
 
-export function reminderEml(mail, lead, filing, ctx) {
-  const html = mailPage(renderReminder(mail, lead, filing, ctx, 'eml'), mail.subject)
+export function reminderEml(form, mail, lead, filing, ctx) {
+  const html = mailPage(renderReminder(form, mail, lead, filing, ctx, 'eml'), mail.subject)
   const B = '=_csgremind_' + Date.now().toString(36)
   const to = mail.to.split(/[\s,;]+/).filter(Boolean)
   const parts = ['X-Unsent: 1', ...(to.length ? ['To: ' + to.join(', ')] : []), 'Subject: =?UTF-8?B?' + b64utf8(mail.subject) + '?=', 'MIME-Version: 1.0', `Content-Type: multipart/related; boundary="${B}"`, '',
