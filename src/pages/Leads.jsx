@@ -121,7 +121,7 @@ export default function Leads() {
         )}
       </div>
 
-      {selected && <LeadPanel lead={selected} onClose={() => setSelected(null)} onSaved={refresh} />}
+      {selected && <LeadPanel lead={selected} onClose={() => setSelected(null)} onSaved={refresh} people={isAdmin ? people : null} />}
     </div>
   )
 }
@@ -307,8 +307,10 @@ function AssignModal({ ids, people, onClose, onDone }) {
 }
 
 // The right-hand panel: who the lead is, its stage, and its notes.
-function LeadPanel({ lead, onClose, onSaved }) {
+function LeadPanel({ lead, onClose, onSaved, people }) {
   const main = lead.contacts[0]
+  // Admins can hand the lead to someone right here, without opening it.
+  const assign = (user_id) => api('PUT', `/leads/${lead.id}/assignee`, { user_id: user_id || null }).then((l) => onSaved(l)).catch((err) => onSaved(null, err))
   return (
     <aside className="panel sheet" aria-label={`Lead ${lead.company}`}>
       <div className="panel-top">
@@ -325,7 +327,18 @@ function LeadPanel({ lead, onClose, onSaved }) {
       <ContactLines contact={main} />
       <dl className="facts one">
         <div><dt>Status</dt><dd><StageSelect lead={lead} onSaved={onSaved} /></dd></div>
-        <div><dt>Assigned to</dt><dd>{lead.assignee_name || 'Nobody'}</dd></div>
+        <div>
+          <dt>Assigned to</dt>
+          <dd>
+            {people ? (
+              <select className="input" aria-label="Assigned to" value={lead.assigned_to || ''} onChange={(e) => assign(e.target.value)}>
+                <option value="">Nobody</option>
+                {lead.assigned_to && !people.some((u) => u.id === lead.assigned_to) && <option value={lead.assigned_to}>{lead.assignee_name}</option>}
+                {people.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+              </select>
+            ) : (lead.assignee_name || 'Nobody')}
+          </dd>
+        </div>
         <div><dt>Location</dt><dd>{[lead.city, lead.state].filter(Boolean).join(', ') || '—'}</dd></div>
         {lead.lost_reason && <div><dt>Reason</dt><dd>{lead.lost_reason}</dd></div>}
       </dl>

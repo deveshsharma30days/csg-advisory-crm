@@ -1,0 +1,40 @@
+# Points raised by Rashi ma'am on the CSG CRM
+
+From the FundsMama app WhatsApp group, 29 Dec 2026. Status as of 29 Dec 2026.
+"Done locally" means built and checked on the demo on Devesh's Mac, not pushed
+and not on the live site.
+
+| # | What she said | Status |
+|---|---|---|
+| 1 | She cannot log in to the CSG CRM, even after changing the password several times. | Still open. The reason is not known. Someone has to look at her user on the live CRM (is it active, which email, was the last reset used) or Shreyan has to check the server. |
+| 2 | Add "forgot password" on the login screen. | Screen done locally, not live. Works only after the server can send the reset email (Shreyan). |
+| 3 | Add login by OTP (a code). | Screen done locally, not live. Works only after the server can send the code (Shreyan). |
+| 4 | She cannot see whether she is typing the right password. | Done locally, not live. An eye button in the password box shows or hides it. Needs no server work. |
+| 5 | "Assigned to" is still not fixed (lead assigning). | Partly done locally, not live. See below. |
+| 6 | Write down all her points, send her the list, and work on them. | This list. |
+
+## Point 5, lead assigning
+
+It is not yet clear which part she finds broken. What exists and what changed:
+
+- On a lead's own page, an admin can pick who it is assigned to. Already live.
+- In the leads table, an admin can tick several leads and press "Assign to".
+  Already live.
+- In the side panel of the leads list (board or table), "Assigned to" was only
+  text. Now an admin can change it there too. Done locally, not live.
+- An agent cannot assign leads. That is the server's rule, not a fault.
+
+One question for her: when she assigns a lead, what happens? Is the option
+missing, does it show an error, or does the name not stay?
+
+## Needed from Shreyan
+
+- Check why her sign-in fails (point 1).
+- Email sending on the server and the endpoints in BACKEND-LOGIN-HELP.md
+  (points 2 and 3).
+
+## Note
+
+A temporary password and one person's login details were typed into the
+WhatsApp group on 29 Dec. They are not copied anywhere here. Both passwords
+should be changed, since everyone in the group can read them.
