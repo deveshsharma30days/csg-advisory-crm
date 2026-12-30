@@ -47,6 +47,14 @@ export function AuthProvider({ children }) {
       .finally(() => setReady(true))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Save a sign-in result and load what the first screen needs. Used by the
+  // password form and by signing in with a code: both return the same body.
+  const acceptSession = async (res) => {
+    setToken(res.token)
+    if (!res.user.must_change_password) { loadRoles(); await loadStages() }
+    setUser(res.user)
+  }
+
   const role = user?.role
   const value = {
     user,
@@ -57,11 +65,9 @@ export function AuthProvider({ children }) {
     isSuperAdmin: role === 'super_admin',
     // The name the server gives a role. Its code is shown if the list is not there.
     roleName: (code) => roles.find((r) => r.code === code)?.name ?? code,
+    acceptSession,
     async login(email, password) {
-      const res = await api('POST', '/auth/login', { email, password })
-      setToken(res.token)
-      if (!res.user.must_change_password) { loadRoles(); await loadStages() }
-      setUser(res.user)
+      await acceptSession(await api('POST', '/auth/login', { email, password }))
     },
     async changePassword(current_password, new_password) {
       await api('POST', '/auth/change-password', { current_password, new_password })

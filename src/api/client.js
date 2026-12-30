@@ -51,12 +51,12 @@ const GENERAL = { code: 'unknown', message: 'Something went wrong. Please try ag
 // own). quiet: a failure does not touch the staff session.
 async function send(method, path, { body, form, blob, token, quiet } = {}) {
   const auth = token === undefined ? getToken() : token
-  let status, data, file, requestId
+  let status, data, file, requestId, retryAfter
   // The first half is fixed at build time, so a build without the demo does
   // not contain the demo code at all.
   if ((import.meta.env.VITE_API_MODE !== 'http' || import.meta.env.VITE_ALLOW_DEMO === 'true') && isMock) {
     const mock = await import('./mock/server.js')
-    ;({ status, data, blob: file } = await mock.handle({ method, path, body, form, token: auth }))
+    ;({ status, data, blob: file, retry_after: retryAfter } = await mock.handle({ method, path, body, form, token: auth }))
   } else {
     let res
     try {
@@ -73,6 +73,9 @@ async function send(method, path, { body, form, blob, token, quiet } = {}) {
     }
     status = res.status
     requestId = res.headers.get('X-Request-ID')
+    // How long to wait before asking for another code (seconds). The browser
+    // can read this header because the API marks it exposed on these routes.
+    retryAfter = res.headers.get('Retry-After')
     if (status === 204) return null
     if (res.ok && blob) return res.blob()
     // nginx can answer with an HTML page while the server restarts.
@@ -81,6 +84,7 @@ async function send(method, path, { body, form, blob, token, quiet } = {}) {
   if (status === 204) return null
   if (status >= 200 && status < 300) return blob ? file : data
   const error = { ...(data?.error ?? (data?.code ? data : GENERAL)), status }
+  if (retryAfter != null && retryAfter !== '' && Number.isFinite(Number(retryAfter))) error.retry_after = Number(retryAfter)
   if (requestId) console.error(`API ${method} ${path} failed: ${status} ${error.code}, X-Request-ID ${requestId}`)
   if (quiet) throw error
   if (status === 401 && path !== '/auth/login') handlers.onSignedOut()
@@ -91,6 +95,10 @@ async function send(method, path, { body, form, blob, token, quiet } = {}) {
 }
 
 export const api = (method, path, body) => send(method, path, { body })
+// Sign-in-help calls (login by code, forgot password). They carry no token,
+// and a 401 here means a wrong code, NOT an ended session, so they are quiet:
+// they never send the user to the sign-in page the way a normal 401 would.
+export const authApi = (method, path, body) => send(method, path, { body, token: null, quiet: true })
 // For the client's upload page: no staff session involved.
 export const portalApi = (method, path, body, token = null) => send(method, path, { body, token, quiet: true })
 // One file from the client's page, as multipart with the field "file".

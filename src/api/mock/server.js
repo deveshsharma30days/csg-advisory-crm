@@ -23,6 +23,57 @@ function load() {
 }
 const save = (db) => localStorage.setItem(KEY, JSON.stringify(db))
 
+// ---- sign in with a code / forgot password (demo stand-in) ----------------
+// The real server emails a 6-digit code. The demo keeps it here so the screens
+// can show it, and enforces the same rules: 10-minute life, one use, five wrong
+// tries, a new code cancels the old one, and the rate limits that give a 429.
+// Sign-in codes (kind "login") and password codes (kind "reset") are separate.
+let lastDemoCode = null
+export function peekDemoCode(email, kind) {
+  const e = String(email || '').trim().toLowerCase()
+  return lastDemoCode && lastDemoCode.email === e && lastDemoCode.kind === kind ? lastDemoCode.code : null
+}
+const failRetry = (retryAfter, message) => {
+  const e = new ApiError(429, 'too_many_attempts', message)
+  e.retryAfter = retryAfter
+  throw e
+}
+const codeRec = (db, email, kind) => {
+  const e = String(email || '').trim().toLowerCase()
+  const store = ((db.authCodes ||= {})[e] ||= {})
+  return (store[kind] ||= { requests: [], code: null, attempts: 0 })
+}
+// STEP 1: ask for a code. Always ends 204; a real active account also gets a code.
+function issueCode(db, email, kind) {
+  const e = String(email || '').trim().toLowerCase()
+  const rec = codeRec(db, email, kind)
+  const t = Date.now()
+  rec.requests = rec.requests.filter((x) => t - x < 24 * 3600000)
+  const sinceLast = rec.requests.length ? t - Math.max(...rec.requests) : Infinity
+  if (sinceLast < 60000) failRetry(Math.max(1, Math.ceil((60000 - sinceLast) / 1000)), 'Please wait a minute before asking for another code.')
+  if (rec.requests.length >= 10) failRetry(3 * 3600, 'Too many codes for this email today. Try again later, or sign in with your password.')
+  rec.requests.push(t)
+  const user = db.users.find((u) => u.email === e && u.active)
+  if (user) {
+    rec.code = String(Math.floor(100000 + Math.random() * 900000))
+    rec.expires_at = t + 10 * 60000
+    rec.attempts = 0
+    rec.user_id = user.id
+    lastDemoCode = { email: e, kind, code: rec.code }
+  }
+}
+// STEP 2: check a code. Returns the user id, or throws 401 invalid_code.
+function useCode(db, email, kind, code) {
+  const rec = codeRec(db, email, kind)
+  const clean = String(code || '').replace(/\s/g, '')
+  const dead = () => { rec.code = null; fail(401, 'invalid_code', 'That code is wrong or has expired. Ask for a new one.') }
+  if (!rec.code || Date.now() > rec.expires_at || rec.attempts >= 5) dead()
+  if (clean !== rec.code) { rec.attempts++; if (rec.attempts >= 5) rec.code = null; fail(401, 'invalid_code', 'That code is wrong or has expired. Ask for a new one.') }
+  rec.code = null // works once
+  return rec.user_id
+}
+const okEmailAddr = (v) => /^\S+@\S+\.\S+$/.test(String(v || ''))
+
 class ApiError {
   constructor(status, code, message, fields) {
     this.status = status
@@ -1098,6 +1149,44 @@ export async function handle({ method, path, body, form, token }) {
       save(db)
       return { status: 200, data: { token: t, expires_at: new Date(Date.now() + 7 * 86400000).toISOString(), user: sessionUser(u) } }
     }
+    // These four need no token. A 204 is returned whether or not the email has
+    // an account, so none of them reveals who does.
+    if (method === 'POST' && (pathname === '/auth/login-code' || pathname === '/auth/forgot-password')) {
+      if (!okEmailAddr(body?.email)) invalid({ email: 'Enter a valid email address' })
+      issueCode(db, body.email, pathname === '/auth/login-code' ? 'login' : 'reset')
+      save(db)
+      return { status: 204 }
+    }
+    if (method === 'POST' && pathname === '/auth/login-code/verify') {
+      const f = {}
+      if (!body?.email) f.email = 'is required'
+      if (!body?.code) f.code = 'is required'
+      if (Object.keys(f).length) invalid(f)
+      const userId = useCode(db, body.email, 'login', body.code)
+      const u = db.users.find((x) => x.id === userId && x.active) || fail(401, 'invalid_code', 'That code is wrong or has expired. Ask for a new one.')
+      const t = `mock-${uid()}`
+      db.sessions[t] = u.id
+      save(db)
+      return { status: 200, data: { token: t, expires_at: new Date(Date.now() + 7 * 86400000).toISOString(), user: sessionUser(u) } }
+    }
+    if (method === 'POST' && pathname === '/auth/reset-password') {
+      const f = {}
+      if (!body?.email) f.email = 'is required'
+      const np = body?.new_password || ''
+      if (np.length < 12) f.new_password = 'must be at least 12 characters'
+      else if (np.length > 128) f.new_password = 'must be at most 128 characters'
+      if (Object.keys(f).length) invalid(f) // checked before the code, so a weak password leaves the code usable
+      const userId = useCode(db, body.email, 'reset', body.code)
+      const u = db.users.find((x) => x.id === userId)
+      if (u) {
+        u.password = np
+        u.must_change_password = false
+        // Signed out on every device, and any earlier lockout is cleared.
+        for (const tk of Object.keys(db.sessions)) if (db.sessions[tk] === u.id) delete db.sessions[tk]
+      }
+      save(db)
+      return { status: 204 }
+    }
     if (pathname.startsWith('/portal/')) {
       db.docRequests ||= []; db.portalSessions ||= {}
       const out = portal(db, method, pathname, body || {}, token, form)
@@ -1119,7 +1208,7 @@ export async function handle({ method, path, body, form, token }) {
     }
     notFound()
   } catch (e) {
-    if (e instanceof ApiError) return { status: e.status, data: e.body }
+    if (e instanceof ApiError) return { status: e.status, data: e.body, ...(e.retryAfter != null ? { retry_after: e.retryAfter } : {}) }
     throw e
   }
 }

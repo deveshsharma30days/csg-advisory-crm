@@ -3,12 +3,18 @@
 Asked by Rashi ma'am on 29 Dec 2026: she could not sign in and wants a
 "forgot password" or an OTP option on the sign-in page.
 
-The sign-in page now has both screens. They work in the demo only. On the real
-server they show: "This is not switched on yet. Ask an admin of your CRM to
-reset your password." No request is sent to the server from these screens.
+UPDATE (30 Dec 2026): Shreyan sent the full "sign in with a code and forgot
+password" API spec, so the screens are now built against the live endpoints,
+not the old placeholder. Forgot password is now a 6-digit code plus a new
+password on one page (no reset link). See the build note in
+`data/out/S18/for_them/`. The rest of this file is kept for the original
+background and the open questions below.
 
-The front end side is one file: `src/lib/loginHelpApi.js`. When the endpoints
-exist, that file is pointed at them and `SERVER_READY` is set to true.
+The sign-in page has both screens. The front end side is one file,
+`src/lib/loginHelpApi.js`, which calls the four public endpoints below through
+`authApi()` (no token; a 401 there means a wrong code, not an ended session).
+The in-browser demo answers the same endpoints so the whole flow can be tried
+on made-up data.
 
 ## Questions for the backend
 

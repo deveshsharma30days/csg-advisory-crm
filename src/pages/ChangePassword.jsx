@@ -12,6 +12,13 @@ export default function ChangePassword() {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
 
+  // No longer have the temporary password? Reset it instead, which replaces it.
+  const toForgot = async () => {
+    const e = user.email
+    await logout()
+    navigate('/login', { replace: true, state: { mode: 'forgotEmail', email: e } })
+  }
+
   const submit = async (e) => {
     e.preventDefault()
     if (next !== again) return setError({ fields: { again: 'does not match the new password' } })
@@ -54,7 +61,12 @@ export default function ChangePassword() {
         </label>
         <button className="btn btn-primary btn-block" disabled={busy || !current || !next}>{busy ? 'Saving…' : 'Change password'}</button>
         {user.must_change_password ? (
-          <button type="button" className="btn btn-block" onClick={logout}>Sign out</button>
+          <>
+            <p className="muted" style={{ marginTop: 4 }}>
+              Don’t have your temporary password? <button type="button" className="auth-link" onClick={toForgot}>Reset it with a code</button>
+            </p>
+            <button type="button" className="btn btn-block" onClick={logout}>Sign out</button>
+          </>
         ) : (
           <button type="button" className="btn btn-block" onClick={() => navigate(-1)}>Cancel</button>
         )}
