@@ -84,6 +84,13 @@ async function send(method, path, { body, form, blob, token, quiet } = {}) {
   if (status === 204) return null
   if (status >= 200 && status < 300) return blob ? file : data
   const error = { ...(data?.error ?? (data?.code ? data : GENERAL)), status }
+  // A 502/503 whose body is not the API's JSON (nginx's HTML page while the
+  // server restarts) is the server being briefly unavailable, not a generic
+  // fault: treat it as "unavailable" so the screen says so and lets them retry.
+  if ((status === 502 || status === 503) && !data?.error?.code && !data?.code) {
+    error.code = 'unavailable'
+    error.message = 'The server is briefly unavailable. Please try again in a moment.'
+  }
   if (retryAfter != null && retryAfter !== '' && Number.isFinite(Number(retryAfter))) error.retry_after = Number(retryAfter)
   if (requestId) console.error(`API ${method} ${path} failed: ${status} ${error.code}, X-Request-ID ${requestId}`)
   if (quiet) throw error
