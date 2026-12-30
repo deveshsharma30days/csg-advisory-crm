@@ -49,13 +49,24 @@ export default function Leads() {
     if (lead && selected?.id === lead.id) setSelected(lead)
   }
   const active = FILTERS.filter((k) => filters[k] && !(view === 'kanban' && k === 'stage')).length
+  // The count shown at the top. It follows the filters that are on; the board
+  // ignores the single-status filter, so the count does too. limit=1 keeps it
+  // cheap: only the server's total is read, not the leads themselves.
+  const countFilters = { ...filters }
+  if (view === 'kanban') delete countFilters.stage
+  const count = useLoad(() => api('GET', '/leads' + qs({ ...forApi(countFilters), limit: 1 })), [JSON.stringify(countFilters)])
+  const total = count.data?.total
 
   return (
     <div className={`with-panel ${selected ? 'open' : ''}`}>
       <div className="panel-main">
         <header className="page-head">
           <div>
-            <h1>Leads {isMock && <SampleChip />}</h1>
+            <h1>
+              Leads
+              {total != null && <span className="count-pill" title={active > 0 ? 'Leads matching the filters' : 'All leads'}>{num(total)}</span>}
+              {isMock && <SampleChip />}
+            </h1>
             <p className="crumbs">Companies and their directors, from first contact to won or lost.</p>
           </div>
           <div className="head-actions">

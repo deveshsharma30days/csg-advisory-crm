@@ -72,6 +72,7 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 4px; font-size: 1
 .narrow { max-width: 860px; }
 .narrow.wide-ed { max-width: 760px; }
 .sample-chip { font-size: 10.5px; font-weight: 600; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; padding: 1px 7px; border-radius: 99px; letter-spacing: 0; }
+.count-pill { display: inline-block; margin-left: 10px; font-size: 14px; font-weight: 700; color: var(--brand, #4729f2); background: #eef0fe; border: 1px solid #d9ddfb; padding: 1px 10px; border-radius: 99px; vertical-align: middle; letter-spacing: 0; }
 
 /* Cards, buttons, forms */
 .card { background: var(--surface); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04); }

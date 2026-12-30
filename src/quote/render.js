@@ -3,6 +3,7 @@
 // on each cell, so the same output works on screen, on paper and in an email.
 import LOGO from './logo.js'
 import { BRAND, esc, fmtDate, lines, money, okUrl, paras, plainB, sty, styled, tagHtml } from './model.js'
+import { qrImg } from './qr.js'
 
 // Each template is a different document, not a recolour.
 export const TEMPLATES = {
@@ -183,13 +184,23 @@ export function renderQuotation(form, ctx, mode = 'doc') {
   sec(tb(headRow + pr.map((x, i) => line(x[0], x[1], { rule: i === pr.length - 1 && !L ? '' : rule })).join('') + totalRow, IN, L ? '' : `border:1px solid ${LINE};${V ? 'border-radius:12px;overflow:hidden;' : ''}`)
     + (t.in_words ? `<div style="${f(12.5, MUTE, 'font-style:italic;')}margin:8px 0 0">${esc(t.in_words)}</div>` : ''), 12, S.tblMode !== 'items' || its.length <= 8 ? 'qk' : '')
 
-  // Pay online: the amount on the left, the button on the right. Shown only
+  // Pay online: the amount on the left, the button on the right, and below the
+  // button a QR code of the same payment link to scan from a phone. Shown only
   // when the quotation has a payment link; the link itself comes from the
-  // payment gateway, which the CRM does not create.
-  if (okUrl(S.pay)) rows.push(`<tr class="qk">${td(`padding:22px ${PAD}px 0`, `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;background-color:#ffffff;border:1px solid ${B1};border-radius:${R}px"><tr>`
-    + td(`padding:14px 16px;${f(13, MUTE, '', SANS)}`, `<div style="${f(10.5, MUTE, 'letter-spacing:.12em;text-transform:uppercase;font-weight:700;', SANS)}margin:0 0 2px">Pay online</div><div style="${f(19, dark, 'font-weight:800;line-height:24px;', SANS)}">${m(t.total)}</div>`, ' align="left" valign="middle"')
-    + td('padding:12px 16px;text-align:right', btn(S.pay.trim(), Wk('payL', esc(S.payL || 'Pay Now')) + ' &rarr;', col, '#ffffff'), ' align="right" valign="middle"')
-    + '</tr></table>', ' align="left"')}</tr>`)
+  // payment gateway, which the CRM does not create. The QR is drawn here from
+  // the link (no network); it shows on screen and on the printed/saved PDF, and
+  // in email where the client allows inline images, otherwise the button link
+  // still works.
+  if (okUrl(S.pay)) {
+    const payQr = (() => { try { return qrImg(S.pay.trim(), { px: 104, dark, alt: 'Scan this code to pay' }) } catch { return '' } })()
+    const scanCap = `<div style="${f(10, MUTE, 'letter-spacing:.08em;text-transform:uppercase;font-weight:700;', SANS)}margin:5px 0 0;text-align:center">Scan to pay</div>`
+    const payRight = btn(S.pay.trim(), Wk('payL', esc(S.payL || 'Pay Now')) + ' &rarr;', col, '#ffffff')
+      + (payQr ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:12px auto 0"><tr>${td('text-align:center', payQr + scanCap, ' align="center" valign="top"')}</tr></table>` : '')
+    rows.push(`<tr class="qk">${td(`padding:22px ${PAD}px 0`, `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;background-color:#ffffff;border:1px solid ${B1};border-radius:${R}px"><tr>`
+      + td(`padding:14px 16px;${f(13, MUTE, '', SANS)}`, `<div style="${f(10.5, MUTE, 'letter-spacing:.12em;text-transform:uppercase;font-weight:700;', SANS)}margin:0 0 2px">Pay online</div><div style="${f(19, dark, 'font-weight:800;line-height:24px;', SANS)}">${m(t.total)}</div>`, ' align="left" valign="middle"')
+      + td('padding:12px 16px;text-align:right', payRight, ' align="right" valign="top"')
+      + '</tr></table>', ' align="left"')}</tr>`)
+  }
   const bank = lines(ctx.bank.details)
   if (bank.length) {
     sec(panel((ctx.bank.note ? p(`<b style="color:${dark}">${fm(ctx.bank.note)}</b>`) : '') + `<div style="${f(10.5, MUTE, 'letter-spacing:.12em;text-transform:uppercase;font-weight:700;', SANS)}margin:0 0 4px">Bank details</div>${bank.map(fm).join('<br>')}`, 'plain'), 22, 'qk')
