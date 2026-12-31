@@ -104,6 +104,15 @@ const escalationView = (db, e) => {
 }
 // Who may read an escalation: admins, whoever raised it, and the agent the lead is with now.
 const mayRead = (db, user, e) => isAdmin(user) || e.raised_by === user.id || db.leads.find((l) => l.id === e.lead_id)?.assigned_to === user.id
+const replyView = (db, r) => {
+  const l = db.leads.find((x) => x.id === r.lead_id)
+  return {
+    id: r.id, lead_id: r.lead_id, lead_reference: l?.reference ?? null, lead_name: l?.company ?? null,
+    email_id: r.email_id, quotation_id: r.quotation_id ?? null,
+    received_by: r.received_by, receiver_name: nameOf(db, r.received_by),
+    received_at: r.created_at, is_read: !!r.is_read,
+  }
+}
 const taskView = (db, t) => ({ ...t, lead_name: db.leads.find((l) => l.id === t.lead_id)?.company || '', assignee_name: nameOf(db, t.assigned_to) })
 const noteView = (db, n) => ({ ...n, author_name: nameOf(db, n.author_id) })
 // ---- the demo mailbox ----
@@ -761,6 +770,20 @@ const routes = [
         (!q.assigned_to || (q.assigned_to === 'none' ? !e.assigned_to : e.assigned_to === me(q.assigned_to))) &&
         (!q.raised_by || e.raised_by === me(q.raised_by)))
       .sort(byNewest)
+    return page(list, q)
+  }],
+  // Clients' replies to our emails. assigned_to is who received it ('me' or a user id).
+  ['GET', '/replies', ({ db, user, query: q }) => {
+    if (q.unread && !['true', 'false'].includes(q.unread)) fail(400, 'bad_request', 'unread must be true or false')
+    const me = (v) => (v === 'me' ? user.id : v)
+    const list = (db.replies ||= [])
+      .filter((r) => isAdmin(user) || r.received_by === user.id)
+      .sort(byNewest)
+      .map((r) => replyView(db, r))
+      .filter((r) =>
+        (!q.lead_id || r.lead_id === q.lead_id) &&
+        (q.assigned_to == null || r.received_by === me(q.assigned_to)) &&
+        (q.unread == null || (q.unread === 'true') === !r.is_read))
     return page(list, q)
   }],
   ['POST', '/escalations/:id/resolve', ({ db, user, body }, id) => {

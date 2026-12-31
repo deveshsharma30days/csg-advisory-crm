@@ -22,6 +22,7 @@ const ICONS = {
   news: 'M4 4h13v16H6a2 2 0 0 1-2-2z|M17 9h3v9a2 2 0 0 1-2 2|M8 8h5|M8 12h5|M8 16h5',
   due: 'M5 5h14v15H5z|M5 10h14|M9 3v4|M15 3v4|M12 13v3l2 1',
   out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4|m16 17 5-5-5-5|M21 12H9',
+  reply: 'M9 17l-6-5 6-5|M3 12h11a6 6 0 0 1 6 6v1',
 }
 
 const total = (path) => api('GET', path).then((r) => r.total).catch(() => null)
@@ -74,6 +75,18 @@ export default function Layout() {
     return () => { live = false; clearInterval(timer); window.removeEventListener('focus', ask) }
   }, [isAdmin, pathname])
 
+  // Unread client replies for the badge. Like escalations, the server does not
+  // push, so poll on each page, on focus and every 30 seconds.
+  const [unreadReplies, setUnreadReplies] = useState(null)
+  useEffect(() => {
+    let live = true
+    const ask = () => total('/replies?unread=true&assigned_to=me&limit=1').then((n) => live && setUnreadReplies(n))
+    ask()
+    const timer = setInterval(ask, 30000)
+    window.addEventListener('focus', ask)
+    return () => { live = false; clearInterval(timer); window.removeEventListener('focus', ask) }
+  }, [pathname])
+
   const rail = [
     ['/', 'home', 'My day'],
     ['/leads', 'leads', 'Leads'],
@@ -82,6 +95,7 @@ export default function Layout() {
     ['/tasks', 'tasks', 'Tasks'],
     ['/due-dates', 'due', 'Due dates'],
     ['/escalations', 'alert', 'Escalations'],
+    ['/replies', 'reply', 'Client replies'],
     ['/import', 'import', 'Import from Excel'],
     ['/outlook', 'mail', 'My Outlook'],
     ...(isAdmin ? [['/admin/users', 'admin', 'Admin']] : []),
@@ -99,10 +113,11 @@ export default function Layout() {
       <nav className="rail" aria-label="Main">
         <div className="rail-logo" title="CSG Advisory CRM">C</div>
         {rail.map(([to, icon, text]) => (
-          <NavLink key={to} to={to} end={to === '/'} className={`rail-link ${['/escalations', '/import', '/outlook', '/admin/users', '/due-dates'].includes(to) ? 'm-hide' : ''}`} title={text} aria-label={text}>
+          <NavLink key={to} to={to} end={to === '/'} className={`rail-link ${['/escalations', '/replies', '/import', '/outlook', '/admin/users', '/due-dates'].includes(to) ? 'm-hide' : ''}`} title={text} aria-label={text}>
             <I d={ICONS[icon]} />
             {to === '/tasks' && counts.overdue > 0 && <span className="rail-badge">{counts.overdue}</span>}
             {to === '/escalations' && escalated > 0 && <span className="rail-badge">{escalated}</span>}
+            {to === '/replies' && unreadReplies > 0 && <span className="rail-badge">{unreadReplies}</span>}
           </NavLink>
         ))}
         <button className={`rail-link m-only ${menu ? 'active' : ''}`} onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu}><I d="M4 7h16|M4 12h16|M4 17h16" /></button>
@@ -121,6 +136,7 @@ export default function Layout() {
         <Item to="/leads?view=table&assigned_to=me&stage=new" count={counts.myNew}><span className="shape star" />My new leads</Item>
         <Item to="/tasks" count={counts.myTasks} alert={counts.overdue > 0}><span className="shape ring" />My open tasks</Item>
         <Item to="/escalations" count={escalated} alert><span className="shape bang" />Escalations</Item>
+        <Item to="/replies" count={unreadReplies} alert><span className="shape ring" />Client replies</Item>
         <Item to="/leads?view=table&assigned_to=none" ><span className="shape tri" />Not assigned</Item>
         <Item to="/due-dates"><span className="shape ring" />Filing due dates</Item>
 

@@ -117,7 +117,7 @@ export function buildSeed() {
   const [, admin, agent] = users
   const importId = uid()
   const db = {
-    users, sessions: {}, leads: [], notes: [], tasks: [], timeline: [], quotations: [], emails: [], escalations: [], outsourcing: [], docRequests: [], portalSessions: {},
+    users, sessions: {}, leads: [], notes: [], tasks: [], timeline: [], quotations: [], emails: [], replies: [], escalations: [], outsourcing: [], docRequests: [], portalSessions: {},
     imports: [{
       id: importId, filename: 'sample-leads.xlsx', total_rows: 16, leads_created: 12, leads_skipped: 0, contacts_created: 16,
       problems: [], created_by: admin.id, created_at: iso(now - 27 * day),
@@ -209,7 +209,13 @@ export function buildSeed() {
       created_at: iso(at(0.6)), updated_at: iso(at(0.65)), sent_at: iso(at(0.65)), decided_at: stage === 'won' ? iso(at(0.85)) : null, content,
     }
     db.quotations.push(q)
-    db.emails.push({ id: uid(), lead_id: lead.id, quotation_id: q.id, created_by: owner.id, method: 'file', status: 'sent', to: [content.recipient_email], cc: [], subject: `Compliance Framework for FY 2026-27 – ${company} (${q.number})`, outlook_url: '', created_at: iso(at(0.62)), sent_at: iso(at(0.65)) })
+    const qEmail = { id: uid(), lead_id: lead.id, quotation_id: q.id, created_by: owner.id, method: 'file', status: 'sent', to: [content.recipient_email], cc: [], subject: `Compliance Framework for FY 2026-27 – ${company} (${q.number})`, outlook_url: '', created_at: iso(at(0.62)), sent_at: iso(at(0.65)) }
+    db.emails.push(qEmail)
+    // The client wrote back. Received by the agent the lead is with; a few are still unread.
+    db.replies.push({
+      id: uid(), lead_id: lead.id, email_id: qEmail.id, quotation_id: q.id,
+      received_by: owner.id, is_read: i % 3 === 1, created_at: iso(at(0.75)),
+    })
     const qd = { quotation_id: q.id, number: q.number, revision: 1, currency: 'INR', total: Math.round(content.items[0].unit_price * 1.18) }
     log(lead.id, at(0.6), owner, 'quotation_created', qd)
     log(lead.id, at(0.65), owner, 'quotation_sent', { ...qd, to: [content.recipient_email] })
