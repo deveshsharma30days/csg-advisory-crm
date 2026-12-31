@@ -49,15 +49,37 @@ only that the route is there, not how it behaves.
 
 ### 2.1 Outlook is "not set up on the server"
 
-`GET /outlook` answers `configured: false`, so nothing can be sent yet.
-Please finish the Microsoft setup:
+**Updated 31 Dec 2026 — Entra app registration is confirmed.**
+Vipin Sir (Microsoft tenant admin) has completed the app registration.
+The confirmed non-secret values are:
 
-- Entra app registration for this organisation, Web redirect
-  `https://crm.csgadvisory.com/outlook` (the same value in
-  `OUTLOOK_REDIRECT_URL`).
-- Delegated permissions: `Mail.ReadWrite`, `User.Read`, `offline_access`,
-  **and `Mail.Send`** (new, for 2.3).
-- Tenant ID, client ID and secret in `.env`.
+| Variable | Value |
+|---|---|
+| `OUTLOOK_TENANT_ID` | `999d85d8-2b9f-4eca-8563-e8c64f938b39` |
+| `OUTLOOK_CLIENT_ID` | `c4d64c28-4b37-4562-b6bf-8c475102c69c` |
+| `OUTLOOK_REDIRECT_URL` | `https://crm.csgadvisory.com/outlook` |
+| `OUTLOOK_SCOPES` | `Mail.ReadWrite Mail.Send User.Read offline_access` |
+| `OUTLOOK_CLIENT_SECRET` | **set in secret store only — not in Git or chat** |
+
+Pilot restrictions (from Vipin Sir):
+- Pilot user: `info@csgadvisory.com` only. The app assignment in Entra is restricted to this user.
+- Individual user consent is still pending — do NOT grant tenant-wide admin consent.
+- Only `info@csgadvisory.com` will be able to complete the OAuth flow during the pilot.
+
+`GET /outlook` answers `configured: false`, so nothing can be sent yet.
+Once the secret and env vars are set, please:
+
+1. Set `OUTLOOK_TENANT_ID`, `OUTLOOK_CLIENT_ID`, `OUTLOOK_REDIRECT_URL`, and
+   `OUTLOOK_CLIENT_SECRET` in the backend secret store / `.env`.
+2. Use the Microsoft Entra v2 endpoint for the authorization URL:
+   `https://login.microsoftonline.com/{TENANT_ID}/oauth2/v2.0/authorize`
+3. Use `https://login.microsoftonline.com/{TENANT_ID}/oauth2/v2.0/token` for
+   the token exchange in `POST /outlook/callback`.
+4. Store the refresh token securely per user and refresh using `offline_access`.
+5. Once configured, `GET /outlook` must answer `configured: true` so the
+   frontend can proceed.
+
+Delegated permissions confirmed: `Mail.ReadWrite`, `Mail.Send`, `User.Read`, `offline_access`.
 
 ### 2.2 `POST /quotations/{id}/email` must use our content
 
