@@ -18,7 +18,7 @@ export const FIRM_DEFAULTS = {
 // Kept once per browser, for every quotation.
 export const EXTRA_FIRM = Object.keys(FIRM_DEFAULTS)
 // Kept per quotation.
-export const EXTRA_QUOTE = ['tpl', 'pay', 'payL', 'aboutL', 'trust']
+export const EXTRA_QUOTE = ['tpl', 'pay', 'payL', 'payQr', 'aboutL', 'trust']
 
 const FIRM_KEY = 'csgcrm.quote.firm'
 const TPL_KEY = 'csgcrm.quote.tpl' // the template picked last, used for the next new quotation
@@ -39,7 +39,7 @@ const write = (key, value) => {
   }
 }
 export const loadFirm = () => ({ ...FIRM_DEFAULTS, ...read(FIRM_KEY, {}) })
-export const loadExtras = (id) => ({ tpl: read(TPL_KEY, 'executive'), pay: '', payL: 'Pay Now', aboutL: '', trust: '', fmt: {}, rich: {}, richItems: {}, ...read(xKey(id), {}) })
+export const loadExtras = (id) => ({ tpl: read(TPL_KEY, 'executive'), pay: '', payL: 'Pay Now', payQr: '', aboutL: '', trust: '', fmt: {}, rich: {}, richItems: {}, ...read(xKey(id), {}) })
 
 // ---- small text helpers (same rules as the generator) ----------------------
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))

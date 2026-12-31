@@ -244,7 +244,8 @@ export default function QuoteForm({ form, setForm, errors = {}, settings, sender
             {box('taxRate', 'Rate % (the full rate)', { type: 'number', min: 0, step: '0.01' })}
           </div>
         )}
-        <div className="row">{box('pay', 'Payment link (adds a pay button)', { local: 1, type: 'url', ph: 'https://…' })}{box('payL', 'Button text', { local: 1 })}</div>
+        <label className="check"><input type="checkbox" checked={form.payQr !== 'off'} onChange={(e) => set('payQr', e.target.checked ? '' : 'off')} /> Show the Pay Now button. It opens our payment page with a UPI QR code for this quotation's total (rupee quotations only).</label>
+        <div className="row">{box('pay', 'Your own payment link, used in place of our page', { local: 1, type: 'url', ph: 'https://…' })}{box('payL', 'Button text', { local: 1 })}</div>
         {fixed('Bank details and the lines around them (from the server)', [S.payment_note, plainB(S.bank_details).replace(/\n/g, ' · '), S.payment_follow_up].filter(Boolean).join(' — '))}
       </details>
 

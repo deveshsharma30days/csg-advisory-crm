@@ -19,6 +19,7 @@ const DueDates = lazy(() => import('./pages/DueDates.jsx'))
 const Escalations = lazy(() => import('./pages/Escalations.jsx'))
 const Outlook = lazy(() => import('./pages/Outlook.jsx'))
 const Portal = lazy(() => import('./pages/Portal.jsx'))
+const Pay = lazy(() => import('./pages/Pay.jsx'))
 const Users = lazy(() => import('./pages/admin/Users.jsx'))
 const Defaults = lazy(() => import('./pages/admin/Defaults.jsx'))
 const Settings = lazy(() => import('./pages/admin/Settings.jsx'))
@@ -79,6 +80,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/login" element={<Login />} />
           {/* The client's own page: reached by link, no CRM account */}
           <Route path="/u/:code" element={<Portal />} />
+          <Route path="/pay" element={<Pay />} />
           <Route path="/change-password" element={<Protected allowTemp><ChangePassword /></Protected>} />
           <Route element={<Protected><Layout /></Protected>}>
             <Route path="/" element={<Dashboard />} />

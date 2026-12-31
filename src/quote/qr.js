@@ -304,7 +304,7 @@ export function qrSvg(text, { scale = 4, margin = 4, dark = '#111827' } = {}) {
       c += run
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${dim}" height="${dim}" viewBox="0 0 ${dim} ${dim}"><rect width="${dim}" height="${dim}" fill="#ffffff"/><g fill="${dark}">${rects}</g></svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${dim}" height="${dim}" viewBox="0 0 ${dim} ${dim}" shape-rendering="crispEdges"><rect width="${dim}" height="${dim}" fill="#ffffff"/><g fill="${dark}">${rects}</g></svg>`
 }
 
 // The SVG as a data URI, ready to drop into an <img src="…">.

@@ -4,6 +4,7 @@
 import LOGO from './logo.js'
 import { BRAND, esc, fmtDate, lines, money, okUrl, paras, plainB, sty, styled, tagHtml } from './model.js'
 import { qrImg } from './qr.js'
+import { payPageUrl, upiLink } from '../lib/payConfig.js'
 
 // Each template is a different document, not a recolour.
 export const TEMPLATES = {
@@ -25,6 +26,16 @@ const fill = (text, f) =>
   String(text ?? '').replace(/\{(company|client)\}/g, plainB(f.client) || 'your company').replace(/\{contact\}/g, plainB(f.dear) || 'Sir/Madam').replace(/\{period\}/g, f.period || '').replace(/\{([^{}\n]{1,80})\}/g, '$1')
 
 // mode: 'doc' (screen and print), 'paste' (copy into an email), 'email' (HTML code), 'eml' (Outlook file, logo attached)
+// href: where the Pay Now button goes. scan: what the small QR beside it holds
+// (the UPI link itself for our page, so scanning from the PDF pays directly).
+export function payTarget(S, ctx) {
+  if (okUrl(S.pay)) return { href: S.pay.trim(), scan: S.pay.trim() }
+  const total = ctx?.totals?.total
+  if (S.payQr === 'off' || (S.cur && S.cur !== 'INR') || !(total > 0)) return null
+  const one = { amount: total, ref: ctx.number }
+  return { href: payPageUrl(one), scan: upiLink(one) }
+}
+
 export function renderQuotation(form, ctx, mode = 'doc') {
   const S = styled(form)
   const tpl = templateOf(form)
@@ -191,10 +202,14 @@ export function renderQuotation(form, ctx, mode = 'doc') {
   // the link (no network); it shows on screen and on the printed/saved PDF, and
   // in email where the client allows inline images, otherwise the button link
   // still works.
-  if (okUrl(S.pay)) {
-    const payQr = (() => { try { return qrImg(S.pay.trim(), { px: 104, dark, alt: 'Scan this code to pay' }) } catch { return '' } })()
+  // Where Pay Now leads: a payment link typed into the quotation wins;
+  // otherwise, for a rupee quotation, our own page with the UPI QR code
+  // (src/pages/Pay.jsx), unless it is switched off for this quotation.
+  const pay = payTarget(S, ctx)
+  if (pay) {
+    const payQr = (() => { try { return qrImg(pay.scan, { px: 104, dark, alt: 'Scan this code to pay' }) } catch { return '' } })()
     const scanCap = `<div style="${f(10, MUTE, 'letter-spacing:.08em;text-transform:uppercase;font-weight:700;', SANS)}margin:5px 0 0;text-align:center">Scan to pay</div>`
-    const payRight = btn(S.pay.trim(), Wk('payL', esc(S.payL || 'Pay Now')) + ' &rarr;', col, '#ffffff')
+    const payRight = btn(pay.href, Wk('payL', esc(S.payL || 'Pay Now')) + ' &rarr;', col, '#ffffff')
       + (payQr ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:12px auto 0"><tr>${td('text-align:center', payQr + scanCap, ' align="center" valign="top"')}</tr></table>` : '')
     rows.push(`<tr class="qk">${td(`padding:22px ${PAD}px 0`, `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;background-color:#ffffff;border:1px solid ${B1};border-radius:${R}px"><tr>`
       + td(`padding:14px 16px;${f(13, MUTE, '', SANS)}`, `<div style="${f(10.5, MUTE, 'letter-spacing:.12em;text-transform:uppercase;font-weight:700;', SANS)}margin:0 0 2px">Pay online</div><div style="${f(19, dark, 'font-weight:800;line-height:24px;', SANS)}">${m(t.total)}</div>`, ' align="left" valign="middle"')
@@ -284,7 +299,7 @@ export function plainText(form, ctx) {
   if (S.tblMode === 'items') { S.items.filter((i) => i.d || +i.r).forEach((i) => add(`${pl(i.d)}${(+i.q || 0) !== 1 ? ` (${i.q} x ${m(Math.round((+i.r || 0) * 100))})` : ''}: ${m(Math.round((+i.q || 0) * (+i.r || 0) * 100))}`)); if (t.discount) add('Discount: -' + m(t.discount)) } else add(pl(S.comboL || 'Package Total') + ': ' + m(t.subtotal - t.discount))
   t.taxes.forEach((x) => add(x.label + ': ' + m(x.amount)))
   add('Total Payable: ' + m(t.total), ...(t.in_words ? [t.in_words] : []), '')
-  if (okUrl(S.pay)) add((S.payL || 'Pay Now') + ': ' + S.pay.trim(), '')
+  if (payTarget(S, ctx)) add((S.payL || 'Pay Now') + ': ' + payTarget(S, ctx).href, '')
   if (lines(ctx.bank.details).length) { if (ctx.bank.note) add(pl(ctx.bank.note)); add('Bank details:', ...lines(ctx.bank.details).map(pl), ''); if (ctx.bank.after) add(pl(ctx.bank.after), '') }
   if (lines(S.notes).length || S.noteP) { add(pl(S.noteT || 'Important Note:')); if (S.noteP) add(pl(S.noteP)); lines(S.notes).forEach((x, i) => add(i + 1 + '. ' + pl(x))); add('') }
   if (S.about || S.aboutL || S.aboutTags) { add(pl(S.aboutT || 'Why us').toUpperCase()); paras(S.about).forEach((x) => add(pl(x))); if (S.aboutTags) add((S.aboutTagsT || 'We handle') + ': ' + S.aboutTags); lines(S.aboutL).forEach((l) => add('✓ ' + pl(l))); if (S.trust) add(pl(S.trust)); add('') }
